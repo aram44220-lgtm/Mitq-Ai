@@ -1,56 +1,71 @@
 # Mitq AI
 
-Mitq AI is a Vite/React learning frontend with a separate C++20 API gateway. The browser never receives AI provider secrets: authentication and AI requests go through `backend/`.
+Mitq AI is an AI-powered educational platform created to help children and teenagers learn in a clear, engaging, and supportive digital environment. The project combines structured school subjects, interactive quizzes, programming references, multilingual learning tools, and an AI study assistant in one product.
 
-## Local development
+## Why Mitq AI was created
 
-Prerequisites: Node.js, and MSYS2 UCRT64 with `g++` and OpenSSL if you want to run the C++ API locally.
+Many students need a learning experience that is more accessible, visual, and interactive than a traditional textbook. Mitq AI is designed to make studying feel less intimidating while still providing meaningful explanations, practice, feedback, and a clear path for progress.
 
-Install frontend dependencies:
+The platform is intended for young learners, families, and educators who want a modern educational tool that supports independent study. It focuses on practical understanding instead of memorizing isolated answers.
 
-```powershell
-npm install
-```
+## Main capabilities
 
-The local frontend configuration is in `.env` and points to `http://localhost:8080`. It is ignored by Git. Keep private provider keys only in `backend/.env`.
+- Interactive quizzes with four answer choices, instant feedback, progress tracking, and final results.
+- School subjects such as mathematics, chemistry, biology, history, physics, and languages.
+- A programming learning library covering approximately 30 programming languages, including Python, JavaScript, TypeScript, C, C++, Java, Go, Rust, PHP, Kotlin, Swift, SQL, and others.
+- Structured programming references with concepts, examples, syntax, exercises, and practical foundations.
+- Multilingual content and interface support for Armenian, Russian, and English learning experiences.
+- AI study assistance for explanations, questions, revision, and learning guidance.
+- Firebase-based email authentication and protected API access.
+- Progressive Web App support for a fast, installable learning experience.
 
-Start the backend in terminal 1:
+## Technology stack
 
-```powershell
-cd backend
-Copy-Item .env.example .env # only on a fresh checkout
-# Fill backend/.env with Firebase and AI provider values
-.\build-windows.ps1
-$env:Path = "C:\msys2\ucrt64\bin;$env:Path"
-.\mitq_backend.exe
-```
+### Frontend
 
-Start the frontend in terminal 2:
+- React 19
+- TypeScript
+- Vite
+- Tailwind CSS
+- Lucide React icons
+- Vite PWA and Workbox
 
-```powershell
-npm run dev
-```
+### Backend
 
-Open `http://localhost:3000`. Check the backend independently at `http://localhost:8080/health`.
+- C++20
+- cpp-httplib for the HTTP server
+- nlohmann/json for JSON processing
+- OpenSSL for secure network communication
+- CMake and Docker for deployment
+
+### Platform services
+
+- Firebase Identity Toolkit for account registration, login, and token validation.
+- Gemini native API for AI responses.
+- OpenAI-compatible AI providers such as Groq and OpenRouter as additional providers.
+- Vercel for the frontend deployment.
+- Render for the C++ backend deployment.
+- GitHub as the source repository and deployment trigger.
+
+## Architecture
+
+The browser communicates with the C++ API gateway instead of calling private AI providers directly. Firebase authentication is handled through the backend, and AI credentials stay on the server. The frontend is a Vite application deployed separately from the backend, while Render runs the Dockerized C++ API service.
 
 ## Backend API
 
 - `GET /health`
 - `POST /api/auth/register`
 - `POST /api/auth/login`
-- `GET /api/auth/me` with `Authorization: Bearer <Firebase ID token>`
-- `POST /api/ai/chat` with the same bearer token
+- `GET /api/auth/me` with a Firebase bearer token
+- `POST /api/ai/chat` with a Firebase bearer token
 
-The backend uses Firebase Identity Toolkit REST for email authentication and supports Gemini native `generateContent` plus OpenAI-compatible providers such as Groq and OpenRouter. See [`backend/README.md`](./backend/README.md) for the complete environment and Render setup.
+The deployment configuration is available in [`render.yaml`](./render.yaml). Environment variables are documented in [`backend/.env.example`](./backend/.env.example). Private `.env` files and API keys must never be committed to GitHub.
 
-## Render deployment
+## Project documentation
 
-[`render.yaml`](./render.yaml) defines the C++ backend Docker service. Connect the GitHub repository to Render, create the Blueprint, and fill the `sync: false` variables in Render's Environment settings. Set `CORS_ALLOWED_ORIGIN` to the deployed frontend origin.
+- [`backend/README.md`](./backend/README.md) — backend architecture, API, and deployment configuration.
+- [`FRONTEND_QUIZ_AND_PROGRAMMING.md`](./FRONTEND_QUIZ_AND_PROGRAMMING.md) — quiz behavior and programming reference structure.
 
-For a deployed frontend, set its build-time variable `VITE_API_BASE_URL` to the public backend URL, run `npm run build`, and publish `dist/` as a static site. After the repository is connected, a Git push can trigger Render's automatic rebuild and deploy.
+## License
 
-Never commit `.env`, Firebase service-account files, or AI API keys. If a private key was ever pasted into a tracked file or shared publicly, revoke and replace it before deploying.
-
-## Frontend learning flows
-
-See [`FRONTEND_QUIZ_AND_PROGRAMMING.md`](./FRONTEND_QUIZ_AND_PROGRAMMING.md) for the quiz behavior and programming reference structure.
+Mitq AI is distributed under the MIT License. See [`LICENSE`](./LICENSE).
