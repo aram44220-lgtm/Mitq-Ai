@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: mitq-ai-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: CORS_ALLOWED_ORIGIN
+        sync: false
+      - key: FIREBASE_WEB_API_KEY
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: AI_PROVIDER_1_BASE_URL
+        sync: false
+      - key: AI_PROVIDER_1_KIND
+        sync: false
+      - key: AI_PROVIDER_1_API_KEY
+        sync: false
+      - key: AI_PROVIDER_1_MODEL
+        sync: false
+      - key: AI_PROVIDER_2_BASE_URL
+        sync: false
+      - key: AI_PROVIDER_2_KIND
+        sync: false
+      - key: AI_PROVIDER_2_API_KEY
+        sync: false
+      - key: AI_PROVIDER_2_MODEL
+        sync: false
+      - key: AI_PROVIDER_3_BASE_URL
+        sync: false
+      - key: AI_PROVIDER_3_KIND
+        sync: false
+      - key: AI_PROVIDER_3_API_KEY
+        sync: false
+      - key: AI_PROVIDER_3_MODEL
+        sync: false

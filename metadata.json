@@ -1,0 +1,6 @@
+{
+  "name": "Mitq AI (Միտք AI)",
+  "description": "Արհեստական բանականությամբ ուսումնական հավելված Հայաստանի դպրոցականների և ուսանողների համար — դասեր, AI օգնական, թեստեր և ֆլեշքարտեր։",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
