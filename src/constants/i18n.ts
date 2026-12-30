@@ -40,6 +40,7 @@ export interface Translations {
     emptyTitle: string;
     emptySubtitle: string;
     demoNotice: string;
+    serverNotice: string;
     offlineBanner: string;
     installApp: string;
     installIosTitle: string;
@@ -364,6 +365,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptyTitle: 'Տվյալներ դեռ չկան',
       emptySubtitle: 'Սկսեք ուսումնական գործընթացը արդյունքները տեսնելու համար։',
       demoNotice: 'Ցուցադրական տեղային AI շարժիչ · պատասխանները պահվում են սարքում',
+      serverNotice: 'AI սերվերը միացված է · պատասխանները մշակվում են անվտանգ backend-ում',
       offlineBanner: 'Անցանց ռեժիմ · Օգտագործվում են պահված տվյալները',
       installApp: 'Տեղադրել հավելվածը',
       installIosTitle: 'Տեղադրել iPhone / iPad-ում',
@@ -691,6 +693,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptyTitle: 'Пока нет данных',
       emptySubtitle: 'Начните обучение, чтобы увидеть статистику.',
       demoNotice: 'Локальный демо-движок · данные сохраняются на устройстве',
+      serverNotice: 'AI-сервер подключён · ответы обрабатываются защищённым backend',
       offlineBanner: 'Офлайн-режим · Используются сохранённые данные',
       installApp: 'Установить приложение',
       installIosTitle: 'Установка на iPhone / iPad',
@@ -1018,6 +1021,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptyTitle: 'No data yet',
       emptySubtitle: 'Start studying to see your progress here.',
       demoNotice: 'Local demo engine · all data is saved on device',
+      serverNotice: 'AI server connected · responses are handled by the secure backend',
       offlineBanner: 'Offline mode · Using cached data',
       installApp: 'Install App',
       installIosTitle: 'Install on iPhone / iPad',

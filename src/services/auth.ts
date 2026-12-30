@@ -1,15 +1,8 @@
 import type { AuthUser, GradeLevel } from '../types/app';
+import { getApiBaseUrl } from './apiConfig';
 
 const USERS_KEY = 'mitq_ai_auth_users_v1';
 const SESSION_KEY = 'mitq_ai_auth_session_v1';
-
-function getApiBaseUrl(): string {
-  const env =
-    typeof import.meta !== 'undefined' && 'env' in import.meta
-      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-      : undefined;
-  return (env?.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
-}
 
 function isBackendEnabled(): boolean {
   return Boolean(getApiBaseUrl());
@@ -300,9 +293,7 @@ export function isFirebaseConfigured(): boolean {
     typeof import.meta !== 'undefined' && 'env' in import.meta
       ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
       : undefined;
-  return Boolean(
-    env?.VITE_FIREBASE_API_KEY && env?.VITE_FIREBASE_AUTH_DOMAIN && env?.VITE_FIREBASE_PROJECT_ID
-  );
+  return Boolean(env?.VITE_FIREBASE_API_KEY && env?.VITE_FIREBASE_AUTH_DOMAIN && env?.VITE_FIREBASE_PROJECT_ID);
 }
 
 export function getAuthIdToken(): string | undefined {

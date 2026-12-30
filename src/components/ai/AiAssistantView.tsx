@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { APP_ASSETS } from '../../constants/assets';
 import type { Translations } from '../../constants/i18n';
-import { generateAiReply } from '../../services/aiApi';
+import { generateAiReply, isRemoteAiEnabled } from '../../services/aiApi';
 import type { ChatMessage, PersistedState } from '../../types/app';
 import { SafeImage } from '../common/SafeImage';
 
@@ -42,6 +42,7 @@ export function AiAssistantView({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const consumedPromptRef = useRef<string | undefined>(undefined);
+  const remoteAiEnabled = isRemoteAiEnabled();
 
   const activeSession =
     state.chatSessions.find((s) => s.id === state.activeChatId) ?? state.chatSessions[0];
@@ -91,7 +92,8 @@ export function AiAssistantView({
       };
       onAppendMessage(targetSessionId!, aiMsg);
       setIsTyping(false);
-    } catch {
+    } catch (cause) {
+      console.error('[Mitq AI] Assistant message failed.', cause);
       setError('AI request failed. Check the backend configuration.');
       setIsTyping(false);
     }
@@ -138,7 +140,7 @@ export function AiAssistantView({
               {t.ai.title}
             </h1>
             <p className="text-xs text-[#6F758A] dark:text-slate-400 truncate">
-              {t.common.demoNotice}
+              {remoteAiEnabled ? t.common.serverNotice : t.common.demoNotice}
             </p>
           </div>
         </div>
