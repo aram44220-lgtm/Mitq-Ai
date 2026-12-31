@@ -109,6 +109,13 @@ The existing `POST /api/ai/chat` behaviour is preserved; AI helpers now accept a
 - **Used for:** flag icons in the catalog, headers and dictionary.
 - **Status:** static SVG files downloaded from [flagcdn.com](https://flagcdn.com/) into `public/flags/`; no runtime API/key. Flags are provided by flagcdn under their free licence (flagpedia.net); attribution is appreciated.
 
+### 8. OCR.space — **added with AI photo homework help**
+
+- **Used for:** fallback OCR when the AI vision cascade cannot process an attached photo (`POST /api/ai/chat` with `attachmentDataUrl`).
+- **Key required:** free key from [ocr.space/ocrapi/freekey](https://ocr.space/ocrapi/freekey); 25,000 requests/month free, 1 MB files, 500/day per IP.
+- **Where it goes:** backend env `OCR_SPACE_API_KEY`, `OCR_SPACE_ENGINE=3` (optional; `3` for handwriting/200+ languages, `2` for speed).
+- **Status:** new. Full details: [`AI_VISION_AND_OCR.md`](./AI_VISION_AND_OCR.md).
+
 ## Environment variables summary
 
 ### Backend (`backend/.env` locally or Render → Environment)

@@ -141,6 +141,7 @@ export interface ChatMessage {
   attachmentDataUrl?: string;
   isDemo?: boolean;
   suggestedFollowUps?: string[];
+  ocrUsed?: boolean;
   i18nKey?: string;
 }
 

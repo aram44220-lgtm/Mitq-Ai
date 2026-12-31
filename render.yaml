@@ -16,6 +16,10 @@ services:
         sync: false
       - key: MYMEMORY_EMAIL
         sync: false
+      - key: OCR_SPACE_API_KEY
+        sync: false
+      - key: OCR_SPACE_ENGINE
+        value: "3"
       - key: AI_PROVIDER_1_BASE_URL
         sync: false
       - key: AI_PROVIDER_1_KIND

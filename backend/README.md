@@ -8,7 +8,7 @@ The backend is a small C++20 HTTP service. It keeps Firebase and AI credentials 
 - `POST /api/auth/register`
 - `POST /api/auth/login`
 - `GET /api/auth/me` with `Authorization: Bearer <Firebase ID token>`
-- `POST /api/ai/chat` with the same bearer token
+- `POST /api/ai/chat` with the same bearer token — text chat; accepts `attachmentDataUrl` (`data:image/jpeg|png|webp|gif;base64,...`, max ~6 MB base64) for photo analysis via the AI vision cascade with OCR.space fallback
 - `GET /api/languages/progress` — list all of the user's language progress documents (bearer token)
 - `GET /api/languages/progress/:lang` — load one course's progress (bearer token)
 - `POST /api/languages/progress/:lang` — save one course's progress (bearer token, max 800 KB)
@@ -18,11 +18,13 @@ The backend is a small C++20 HTTP service. It keeps Firebase and AI credentials 
 
 The AI gateway supports Gemini's native `generateContent` API and OpenAI-compatible chat-completions endpoints. It tries provider 1, then provider 2, then provider 3 when a configured provider is unavailable. Common dashboard URLs are normalized at runtime, but production values should still be the actual API base URLs from `.env.example`. The same cascade powers `/api/ai/chat` and `/api/languages/tutor` (the tutor adds a custom system prompt and parses optional follow-up suggestions).
 
+For photo attachments, `/api/ai/chat` sends the image inline to the provider cascade (Gemini `inline_data`, or OpenAI-compatible `image_url` for vision models). If every provider fails, the backend extracts text with OCR.space (`OCR_SPACE_API_KEY`) and retries the text cascade, marking the reply with `ocrUsed: true`. The frontend compresses photos to a compact JPEG before uploading.
+
 Firebase account creation and login are handled by Firebase Identity Toolkit REST endpoints. The backend never stores plaintext passwords. Language progress is stored in Cloud Firestore under `languageProgress/{uid}/courses/{lang}` using the signed-in user's Firebase ID token; publish [`firestore.rules`](../firestore.rules) in Firebase Console → Firestore → Rules so each user can only access their own documents. Without published rules, progress stays in the local browser cache and cloud sync reports unavailable.
 
 ## Environment variables
 
-See [`.env.example`](./.env.example). For Languages, only `MYMEMORY_EMAIL` is new (optional). `FIREBASE_WEB_API_KEY`, `FIREBASE_PROJECT_ID` and the `AI_PROVIDER_1..3_*` variables were already required and now also power Firestore progress and the AI tutor. A complete guide to obtaining every free key and where to put it is in [`../docs/LANGUAGES_AND_APIS.md`](../docs/LANGUAGES_AND_APIS.md).
+See [`.env.example`](./.env.example). For Languages, only `MYMEMORY_EMAIL` is new (optional). For photo homework help, `OCR_SPACE_API_KEY` is a new optional free key (https://ocr.space/ocrapi/freekey) and `OCR_SPACE_ENGINE` defaults to `3`. `FIREBASE_WEB_API_KEY`, `FIREBASE_PROJECT_ID` and the `AI_PROVIDER_1..3_*` variables were already required and now also power Firestore progress, the AI tutor, and AI vision. Complete guides to obtaining every free key and where to put it are in [`../docs/LANGUAGES_AND_APIS.md`](../docs/LANGUAGES_AND_APIS.md) and [`../docs/AI_VISION_AND_OCR.md`](../docs/AI_VISION_AND_OCR.md).
 
 ## Render deployment
 

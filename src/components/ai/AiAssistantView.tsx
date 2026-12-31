@@ -24,6 +24,67 @@ interface AiAssistantViewProps {
   onDeleteSession: (sessionId: string) => void;
 }
 
+const MAX_IMAGE_DIMENSION = 1280;
+const MAX_IMAGE_DATA_URL_LENGTH = 1_200_000;
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error ?? new Error('read_failed'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImageElement(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('image_load_failed'));
+    img.src = src;
+  });
+}
+
+/**
+ * Downscales a selected photo to a compact JPEG so it fits the backend limit
+ * and the free OCR tier (1 MB) while staying sharp enough for handwriting.
+ */
+async function prepareAttachment(file: File): Promise<{ name: string; dataUrl: string }> {
+  if (!file.type.startsWith('image/')) {
+    return { name: file.name, dataUrl: '' };
+  }
+  const raw = await readFileAsDataUrl(file);
+  try {
+    const img = await loadImageElement(raw);
+    const width = img.naturalWidth || img.width;
+    const height = img.naturalHeight || img.height;
+    if (!width || !height) return { name: file.name, dataUrl: raw };
+    let scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(width, height));
+    let quality = 0.84;
+    let dataUrl = '';
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) break;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      dataUrl = canvas.toDataURL('image/jpeg', quality);
+      if (dataUrl.length <= MAX_IMAGE_DATA_URL_LENGTH) break;
+      scale *= 0.78;
+      quality = Math.max(0.58, quality - 0.08);
+    }
+    if (dataUrl) {
+      return { name: `${file.name.replace(/\.[^.]+$/, '')}.jpg`, dataUrl };
+    }
+  } catch {
+    // Fall back to the original file when canvas encoding is unavailable.
+  }
+  return { name: file.name, dataUrl: raw };
+}
+
 export function AiAssistantView({
   state,
   t,
@@ -70,18 +131,24 @@ export function AiAssistantView({
       content: text || (attachment ? `📎 ${attachment.name}` : ''),
       timestamp: new Date().toISOString(),
       attachmentName: attachment?.name,
-      attachmentDataUrl: attachment?.dataUrl,
+      attachmentDataUrl: attachment?.dataUrl || undefined,
     };
 
-    const hadAttachment = Boolean(attachment);
     const attachmentName = attachment?.name;
+    const attachmentDataUrl = attachment?.dataUrl;
+    const promptText = text || t.ai.imageOnlyPrompt;
     setInput('');
     setAttachment(null);
     onAppendMessage(targetSessionId, userMsg);
     setIsTyping(true);
 
     try {
-      const reply = await generateAiReply(text, state.settings.language, attachmentName);
+      const reply = await generateAiReply(
+        promptText,
+        state.settings.language,
+        attachmentName,
+        attachmentDataUrl
+      );
       const aiMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
@@ -89,12 +156,24 @@ export function AiAssistantView({
         timestamp: new Date().toISOString(),
         isDemo: reply.isDemo,
         suggestedFollowUps: reply.suggestedFollowUps,
+        ocrUsed: reply.ocrUsed,
       };
       onAppendMessage(targetSessionId!, aiMsg);
       setIsTyping(false);
     } catch (cause) {
       console.error('[Mitq AI] Assistant message failed.', cause);
-      setError('AI request failed. Check the backend configuration.');
+      const code = cause instanceof Error ? cause.message : '';
+      let message = t.ai.requestFailed;
+      if (code === 'image_too_large') {
+        message = t.ai.imageTooLargeError;
+      } else if (
+        code === 'invalid_image' ||
+        code.startsWith('image_') ||
+        code.startsWith('ocr_')
+      ) {
+        message = t.ai.imageError;
+      }
+      setError(message);
       setIsTyping(false);
     }
   };
@@ -107,18 +186,16 @@ export function AiAssistantView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPrompt]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setAttachment({
-        name: file.name,
-        dataUrl: typeof reader.result === 'string' ? reader.result : '',
-      });
-    };
-    reader.readAsDataURL(file);
     e.target.value = '';
+    if (!file) return;
+    try {
+      setError('');
+      setAttachment(await prepareAttachment(file));
+    } catch {
+      setError(t.ai.imageError);
+    }
   };
 
   const messages = activeSession?.messages ?? [];
@@ -271,6 +348,11 @@ export function AiAssistantView({
                     )}
                     {msg.content}
                   </div>
+                  {!isUser && msg.ocrUsed && (
+                    <span className="mt-1 ml-1 text-[10px] font-semibold text-[#8B91A5] dark:text-slate-500">
+                      {t.ai.ocrBadge}
+                    </span>
+                  )}
                   {!isUser &&
                     messages.length > 1 &&
                     msg.suggestedFollowUps &&

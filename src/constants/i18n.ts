@@ -127,6 +127,11 @@ export interface Translations {
     typing: string;
     demoBadge: string;
     emptyInputError: string;
+    imageOnlyPrompt: string;
+    imageError: string;
+    imageTooLargeError: string;
+    requestFailed: string;
+    ocrBadge: string;
     clearHistory: string;
     prompts: string[];
   };
@@ -453,6 +458,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       typing: 'Միտք AI-ն մտածում է...',
       demoBadge: 'Տեղային դեմո',
       emptyInputError: 'Խնդրում ենք մուտքագրել հարց։',
+      imageOnlyPrompt: 'Վերլուծի՛ր կցված նկարը և օգնի՛ր լուծել դրա վրա պատկերված առաջադրանքը։',
+      imageError: 'Չհաջողվեց մշակել նկարը։ Փորձի՛ր այլ լուսանկար կամ գրի՛ր հարցը տեքստով։',
+      imageTooLargeError: 'Նկարը շատ մեծ է։ Փորձի՛ր ավելի փոքր լուսանկար։',
+      requestFailed: 'Չհաջողվեց ստանալ AI-ի պատասխանը։ Ստուգի՛ր կապը և backend-ի կարգավորումները։',
+      ocrBadge: 'Տեքստը ճանաչված է լուսանկարից',
       clearHistory: 'Մաքրել զրույցը',
       prompts: [
         'Բացատրի՛ր Պյութագորասի թեորեմը',
@@ -782,6 +792,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       typing: 'Mitq AI печатает...',
       demoBadge: 'Локальное демо',
       emptyInputError: 'Пожалуйста, введите вопрос.',
+      imageOnlyPrompt: 'Разбери прикреплённое изображение и помоги решить задачу на нём.',
+      imageError: 'Не удалось обработать изображение. Попробуй другое фото или напиши вопрос текстом.',
+      imageTooLargeError: 'Изображение слишком большое. Попробуй фото меньшего размера.',
+      requestFailed: 'Не удалось получить ответ AI. Проверь подключение и настройки backend.',
+      ocrBadge: 'Текст распознан с фото',
       clearHistory: 'Очистить чат',
       prompts: [
         'Объясни теорему Пифагора',
@@ -1111,6 +1126,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       typing: 'Mitq AI is typing...',
       demoBadge: 'Local demo',
       emptyInputError: 'Please enter a question.',
+      imageOnlyPrompt: 'Analyze the attached image and help me solve the task shown.',
+      imageError: 'Could not process the image. Try another photo or type your question as text.',
+      imageTooLargeError: 'The image is too large. Try a smaller photo.',
+      requestFailed: 'Could not get an AI reply. Check your connection and backend configuration.',
+      ocrBadge: 'Text read from photo',
       clearHistory: 'Clear chat',
       prompts: [
         'Explain the Pythagorean theorem',

@@ -7,6 +7,8 @@ export interface AiReply {
   content: string;
   suggestedFollowUps: string[];
   isDemo: boolean;
+  provider?: string;
+  ocrUsed?: boolean;
 }
 
 export function isRemoteAiEnabled(): boolean {
@@ -16,7 +18,8 @@ export function isRemoteAiEnabled(): boolean {
 export async function generateAiReply(
   message: string,
   language: Language,
-  attachmentName?: string
+  attachmentName?: string,
+  attachmentDataUrl?: string
 ): Promise<AiReply> {
   const baseUrl = getApiBaseUrl();
   const token = getAuthIdToken();
@@ -29,12 +32,16 @@ export async function generateAiReply(
   const headers: Record<string, string> = {'Content-Type': 'application/json'};
   if (token) headers.Authorization = `Bearer ${token}`;
 
+  const imageDataUrl = attachmentDataUrl && attachmentDataUrl.startsWith('data:image/')
+    ? attachmentDataUrl
+    : undefined;
+
   let response: Response;
   try {
     response = await fetch(url, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ message, language, attachmentName }),
+      body: JSON.stringify({ message, language, attachmentName, attachmentDataUrl: imageDataUrl }),
     });
   } catch (cause) {
     console.error('[Mitq AI] Network error while calling the backend.', { url, cause });
@@ -62,5 +69,7 @@ export async function generateAiReply(
     content: payload.content ?? '',
     suggestedFollowUps: payload.suggestedFollowUps ?? [],
     isDemo: false,
+    provider: payload.provider,
+    ocrUsed: Boolean(payload.ocrUsed),
   };
 }

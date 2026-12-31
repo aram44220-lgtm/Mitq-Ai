@@ -37,6 +37,8 @@ struct Config {
   std::string ai_3_key;
   std::string ai_3_model;
   std::string mymemory_email;
+  std::string ocr_space_api_key;
+  std::string ocr_space_engine = "3";
   std::string allowed_origin = "http://localhost:3000";
   int port = 8080;
 };
@@ -95,6 +97,9 @@ Config readConfig() {
   config.ai_3_key = env("AI_PROVIDER_3_API_KEY");
   config.ai_3_model = env("AI_PROVIDER_3_MODEL");
   config.mymemory_email = env("MYMEMORY_EMAIL");
+  config.ocr_space_api_key = env("OCR_SPACE_API_KEY");
+  const std::string ocrEngine = trim(env("OCR_SPACE_ENGINE", "3"));
+  config.ocr_space_engine = (ocrEngine == "2" || ocrEngine == "3") ? ocrEngine : "3";
   config.allowed_origin = env("CORS_ALLOWED_ORIGIN", "http://localhost:3000");
   try {
     config.port = std::stoi(env("PORT", "8080"));
@@ -358,12 +363,55 @@ std::string providerHost(std::string baseUrl, std::string& path) {
   return baseUrl.substr(0, slash);
 }
 
+struct ImageAttachment {
+  std::string mimeType;
+  std::string base64;
+  std::string dataUrl;
+};
+
+// Validates a browser "data:image/...;base64,..." URL and extracts its payload.
+std::optional<ImageAttachment> parseImageDataUrl(const std::string& dataUrl, std::string& errorCode) {
+  if (dataUrl.rfind("data:", 0) != 0) {
+    errorCode = "invalid_image";
+    return std::nullopt;
+  }
+  const auto marker = dataUrl.find(";base64,");
+  const auto comma = dataUrl.find(',');
+  if (marker == std::string::npos || comma == std::string::npos || marker > comma) {
+    errorCode = "invalid_image";
+    return std::nullopt;
+  }
+  std::string mime = lowerAscii(dataUrl.substr(5, marker - 5));
+  if (mime == "image/jpg") mime = "image/jpeg";
+  if (mime != "image/jpeg" && mime != "image/png" && mime != "image/webp" && mime != "image/gif") {
+    errorCode = "invalid_image";
+    return std::nullopt;
+  }
+  const std::string base64 = dataUrl.substr(comma + 1);
+  if (base64.empty()) {
+    errorCode = "invalid_image";
+    return std::nullopt;
+  }
+  if (base64.size() > 6 * 1024 * 1024) {
+    errorCode = "image_too_large";
+    return std::nullopt;
+  }
+  for (const unsigned char character : base64) {
+    if (!(std::isalnum(character) || character == '+' || character == '/' || character == '=')) {
+      errorCode = "invalid_image";
+      return std::nullopt;
+    }
+  }
+  return ImageAttachment{mime, base64, dataUrl};
+}
+
 std::optional<json> callGemini(
     const AiProvider& provider,
     const std::string& systemPrompt,
     const std::string& message,
     const std::string& language,
     const std::string& providerLabel,
+    const ImageAttachment* image,
     std::string& errorCode) {
   if (provider.baseUrl.empty() || provider.apiKey.empty() || provider.model.empty()) {
     return std::nullopt;
@@ -372,15 +420,22 @@ std::optional<json> callGemini(
   const std::string host = providerHost(provider.baseUrl, basePath);
   httplib::SSLClient client(host.c_str());
   client.set_connection_timeout(5, 0);
-  client.set_read_timeout(30, 0);
-  client.set_write_timeout(10, 0);
+  client.set_read_timeout(image ? 60 : 30, 0);
+  client.set_write_timeout(15, 0);
   const std::string path = basePath + "/models/" + urlEncode(provider.model) +
                            ":generateContent?key=" + urlEncode(provider.apiKey);
-  const std::string prompt =
+  std::string prompt =
       systemPrompt + "\n" + message + "\nRequested language: " + language;
+  json parts = json::array({json{{"text", prompt}}});
+  if (image) {
+    prompt += "\nAn image is attached above. Read all visible text, equations, handwriting, "
+              "diagrams and labels carefully before answering. If something is unclear, say so.";
+    parts = json::array({json{{"text", prompt}}});
+    parts.push_back(json{{"inline_data", {{"mime_type", image->mimeType}, {"data", image->base64}}}});
+  }
   const json body = {
       {"contents", json::array({
-          json{{"role", "user"}, {"parts", json::array({json{{"text", prompt}}})}}
+          json{{"role", "user"}, {"parts", parts}}
       })},
       {"generationConfig", json{{"temperature", 0.35}}},
   };
@@ -410,6 +465,7 @@ std::optional<json> callOpenAiCompatible(
     const std::string& message,
     const std::string& language,
     const std::string& providerLabel,
+    const ImageAttachment* image,
     std::string& errorCode) {
   if (provider.baseUrl.empty() || provider.apiKey.empty() || provider.model.empty()) return std::nullopt;
 
@@ -419,17 +475,25 @@ std::optional<json> callOpenAiCompatible(
 
   httplib::SSLClient client(host.c_str());
   client.set_connection_timeout(5, 0);
-  client.set_read_timeout(30, 0);
-  client.set_write_timeout(10, 0);
+  client.set_read_timeout(image ? 60 : 30, 0);
+  client.set_write_timeout(15, 0);
   httplib::Headers headers = {
       {"Authorization", "Bearer " + provider.apiKey},
       {"Accept", "application/json"},
   };
+  const std::string userText = message + "\nRequested language: " + language;
+  json userContent = userText;
+  if (image) {
+    userContent = json::array({
+        json{{"type", "text"}, {"text", userText + "\nAn image is attached. Read all visible text, equations, handwriting and diagrams carefully; if something is unclear, say so."}},
+        json{{"type", "image_url"}, {"image_url", {{"url", image->dataUrl}}}},
+    });
+  }
   const json body = {
       {"model", provider.model},
       {"temperature", 0.35},
       {"messages", {{{"role", "system"}, {"content", systemPrompt}},
-                    {{"role", "user"}, {"content", message + "\nRequested language: " + language}}}},
+                    {{"role", "user"}, {"content", userContent}}}},
   };
   const auto response = client.Post(path.c_str(), headers, body.dump(), "application/json");
   if (!response) {
@@ -460,19 +524,88 @@ std::optional<json> callAiCascade(
     const std::string& systemPrompt,
     const std::string& message,
     const std::string& language,
-    std::string& lastError) {
+    std::string& lastError,
+    const ImageAttachment* image = nullptr) {
   lastError = "ai_not_configured";
   for (const auto& provider : providers(config)) {
     const auto label = providerLabel(provider);
     std::optional<json> result;
     if (provider.kind == "gemini") {
-      result = callGemini(provider, systemPrompt, message, language, label, lastError);
+      result = callGemini(provider, systemPrompt, message, language, label, image, lastError);
     } else {
-      result = callOpenAiCompatible(provider, systemPrompt, message, language, label, lastError);
+      result = callOpenAiCompatible(provider, systemPrompt, message, language, label, image, lastError);
     }
     if (result) return result;
   }
   return std::nullopt;
+}
+
+// Free OCR fallback (ocr.space, key required on the free plan, 25k requests/month).
+std::optional<std::string> ocrSpaceExtract(
+    const Config& config,
+    const ImageAttachment& image,
+    std::string& errorCode) {
+  if (config.ocr_space_api_key.empty()) {
+    errorCode = "ocr_not_configured";
+    return std::nullopt;
+  }
+  httplib::SSLClient client("api.ocr.space");
+  client.set_connection_timeout(8, 0);
+  client.set_read_timeout(60, 0);
+  client.set_write_timeout(20, 0);
+  httplib::Headers headers = {{"apikey", config.ocr_space_api_key}};
+  httplib::MultipartFormDataItems items = {
+      {"base64Image", image.dataUrl, "", image.mimeType},
+      {"language", "auto", "", ""},
+      {"OCREngine", config.ocr_space_engine, "", ""},
+      {"isOverlayRequired", "false", "", ""},
+      {"scale", "true", "", ""},
+      {"detectOrientation", "true", "", ""},
+  };
+  const auto response = client.Post("/parse/image", headers, items);
+  if (!response) {
+    errorCode = "ocr_unreachable";
+    return std::nullopt;
+  }
+  if (response->status == 429) {
+    errorCode = "ocr_rate_limited";
+    return std::nullopt;
+  }
+  if (response->status < 200 || response->status >= 300) {
+    errorCode = "ocr_http_" + std::to_string(response->status);
+    return std::nullopt;
+  }
+  try {
+    const auto parsed = json::parse(response->body);
+    if (parsed.contains("error") && parsed.at("error").is_string()) {
+      const auto message = parsed.at("error").get<std::string>();
+      errorCode = message.find("Rate limit") != std::string::npos ? "ocr_rate_limited" : "ocr_failed";
+      return std::nullopt;
+    }
+    if (parsed.value("IsErroredOnProcessing", false)) {
+      errorCode = "ocr_failed";
+      return std::nullopt;
+    }
+    std::string text;
+    if (parsed.contains("ParsedResults") && parsed.at("ParsedResults").is_array()) {
+      for (const auto& item : parsed.at("ParsedResults")) {
+        if (item.contains("ParsedText") && item.at("ParsedText").is_string()) {
+          if (!text.empty()) text += "\n";
+          text += item.at("ParsedText").get<std::string>();
+        }
+      }
+    }
+    text = trim(text);
+    if (text.empty()) {
+      errorCode = "ocr_empty";
+      return std::nullopt;
+    }
+    if (text.size() > 12000) text = text.substr(0, 12000);
+    return text;
+  } catch (...) {
+    errorCode = "ocr_invalid_response";
+    return std::nullopt;
+  }
 }
 
 }  // namespace
@@ -482,6 +615,7 @@ int main() {
   loadDotEnv("backend/.env");
   const Config config = readConfig();
   httplib::Server server;
+  server.set_payload_max_length(8 * 1024 * 1024);
 
   server.set_pre_routing_handler([&config](const httplib::Request&, httplib::Response& response) {
     response.set_header("Access-Control-Allow-Origin", config.allowed_origin.c_str());
@@ -815,22 +949,68 @@ int main() {
     }
     const auto body = parseBody(request, response);
     if (!body) return;
-    const std::string message = jsonString(*body, "message");
+    std::string message = trim(jsonString(*body, "message"));
     const std::string language = jsonString(*body, "language", "en");
-    if (message.empty() || message.size() > 12000) {
+    const std::string attachmentDataUrl = jsonString(*body, "attachmentDataUrl");
+
+    std::optional<ImageAttachment> image;
+    if (!attachmentDataUrl.empty()) {
+      std::string imageError;
+      image = parseImageDataUrl(attachmentDataUrl, imageError);
+      if (!image) {
+        jsonResponse(response, imageError == "image_too_large" ? 413 : 400, {{"error", imageError}});
+        return;
+      }
+    }
+    if (message.size() > 12000) {
       jsonResponse(response, 400, {{"error", "invalid_message"}});
       return;
     }
-    std::string lastError;
-    const auto result = callAiCascade(
-        config,
-        "You are Mitq AI, a precise educational assistant. Answer in the requested language.",
-        message, language, lastError);
+    if (message.empty()) {
+      if (!image) {
+        jsonResponse(response, 400, {{"error", "invalid_message"}});
+        return;
+      }
+      message = "Analyze the attached image and help me solve the task shown.";
+    }
+
+    const std::string systemPrompt =
+        "You are Mitq AI, a precise educational assistant for school students. Answer in the requested language. "
+        "If an image is attached, first read all visible text, equations, handwriting, diagrams and labels carefully, "
+        "then solve the task step by step and explain your reasoning clearly. "
+        "If part of the image is blurry or unreadable, say briefly what is unclear and ask for a clearer photo instead of guessing.";
+
+    std::string lastError = "ai_not_configured";
+    std::optional<json> result;
+    bool ocrUsed = false;
+    if (image) {
+      // 1) Prefer a vision-capable AI provider (Gemini, or an OpenAI-compatible vision model).
+      result = callAiCascade(config, systemPrompt, message, language, lastError, &(*image));
+    } else {
+      result = callAiCascade(config, systemPrompt, message, language, lastError);
+    }
+    if (!result && image) {
+      // 2) Fallback: extract text with OCR.space and let any text model solve it.
+      std::string ocrError;
+      const auto ocrText = ocrSpaceExtract(config, *image, ocrError);
+      if (ocrText) {
+        const std::string ocrMessage =
+            "The student attached a photo. The vision model could not process it directly, so the text below was "
+            "extracted from the image by OCR. Use it to understand and solve the task.\n"
+            "--- OCR TEXT START ---\n" + *ocrText + "\n--- OCR TEXT END ---\n" + message;
+        result = callAiCascade(config, systemPrompt, ocrMessage, language, lastError);
+        if (result) ocrUsed = true;
+      } else {
+        lastError = ocrError == "ocr_not_configured" ? "image_analysis_unavailable" : ocrError;
+      }
+    }
     if (result) {
+      (*result)["ocrUsed"] = ocrUsed;
       jsonResponse(response, 200, *result);
       return;
     }
-    jsonResponse(response, 503, {{"error", lastError}});
+    const int status = (image && lastError == "image_analysis_unavailable") ? 503 : 502;
+    jsonResponse(response, status, {{"error", lastError.empty() ? "ai_request_failed" : lastError}});
   });
 
   // Authenticated AI language tutor built on the same server-side provider cascade.
