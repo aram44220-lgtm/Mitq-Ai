@@ -15,6 +15,7 @@ import { QuizRunner } from './components/exams/QuizRunner';
 import { HomeworkView } from './components/homework/HomeworkView';
 import { ProgrammingHubView } from './components/programming/ProgrammingHubView';
 import { LanguageStudioView } from './components/programming/LanguageStudioView';
+import { LanguageCatalog, LanguageCourse } from './components/languages/LanguageLearning';
 import { ProfileView } from './components/profile/ProfileView';
 import { SettingsView } from './components/settings/SettingsView';
 import { NotificationsDrawer } from './components/common/NotificationsDrawer';
@@ -213,6 +214,18 @@ export default function App() {
 
         {screen.name === 'programming' && (
           <ProgrammingHubView state={displayState} t={t} onNavigate={handleNavigate} />
+        )}
+
+        {screen.name === 'languages' && (
+          <LanguageCatalog language={lang} onNavigate={handleNavigate} />
+        )}
+        {screen.name === 'language-course' && (
+          <LanguageCourse
+            id={screen.languageId}
+            language={lang}
+            soundEnabled={state.settings.soundEnabled}
+            onNavigate={handleNavigate}
+          />
         )}
 
         {screen.name === 'programming-lang' && (

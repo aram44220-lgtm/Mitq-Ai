@@ -10,6 +10,7 @@ The platform is intended for young learners, families, and educators who want a 
 
 ## Main capabilities
 
+- Learning tools: **Mitq Languages** — gamified language-learning studio with a 53-language catalog, original regional artwork and flags, 8 full A1 courses plus starter courses for 45 more languages, FSRS-5 spaced repetition (`ts-fsrs`), adaptive review, live translator and dictionary, AI language tutor, XP/levels/streaks/hearts, and Firestore-synced progress.
 - Interactive quizzes with four answer choices, instant feedback, progress tracking, and final results.
 - School subjects such as mathematics, chemistry, biology, history, physics, and languages.
 - A programming learning library covering approximately 30 programming languages, including Python, JavaScript, TypeScript, C, C++, Java, Go, Rust, PHP, Kotlin, Swift, SQL, and others.
@@ -40,12 +41,18 @@ The platform is intended for young learners, families, and educators who want a 
 
 ### Platform services
 
-- Firebase Identity Toolkit for account registration, login, and token validation.
-- Gemini native API for AI responses.
-- OpenAI-compatible AI providers such as Groq and OpenRouter as additional providers.
-- Vercel for the frontend deployment.
-- Render for the C++ backend deployment.
-- GitHub as the source repository and deployment trigger.
+- Platform services:
+  - Firebase Identity Toolkit for account registration, login, and token validation.
+  - Firebase Firestore for language progress sync (`firestore.rules`).
+  - Gemini native API for AI responses.
+  - OpenAI-compatible AI providers such as Groq and OpenRouter as additional providers (also power the AI language tutor).
+  - MyMemory Translation API (free, keyless) for live translation.
+  - Free Dictionary API / dictionaryapi.dev (free, keyless) for English definitions.
+  - Browser Web Speech API for pronunciation.
+  - flagcdn.com SVG flags stored locally in `public/flags/`.
+  - Vercel for the frontend deployment.
+  - Render for the C++ backend deployment.
+  - GitHub as the source repository and deployment trigger.
 
 ## Architecture
 
@@ -58,11 +65,16 @@ The browser communicates with the C++ API gateway instead of calling private AI 
 - `POST /api/auth/login`
 - `GET /api/auth/me` with a Firebase bearer token
 - `POST /api/ai/chat` with a Firebase bearer token
+- `GET /api/languages/progress` and `GET|POST /api/languages/progress/:lang` with a Firebase bearer token
+- `GET /api/languages/translate?q=&from=&to=` (MyMemory proxy)
+- `GET /api/languages/dictionary/en/:word` (Free Dictionary proxy)
+- `POST /api/languages/tutor` with a Firebase bearer token (AI language tutor)
 
-The deployment configuration is available in [`render.yaml`](./render.yaml). Environment variables are documented in [`backend/.env.example`](./backend/.env.example). Private `.env` files and API keys must never be committed to GitHub.
+The deployment configuration is available in [`render.yaml`](./render.yaml). Environment variables are documented in [`backend/.env.example`](./backend/.env.example). Private `.env` files and API keys must never be committed to GitHub. The full Languages architecture, algorithms and API setup catalog (where to obtain each free key and where to put it) is in [`docs/LANGUAGES_AND_APIS.md`](./docs/LANGUAGES_AND_APIS.md), and Firestore rules are in [`firestore.rules`](./firestore.rules).
 
 ## Project documentation
 
+- [`docs/LANGUAGES_AND_APIS.md`](./docs/LANGUAGES_AND_APIS.md) — Languages module, FSRS-5 engine, and free API catalog / setup guide.
 - [`backend/README.md`](./backend/README.md) — backend architecture, API, and deployment configuration.
 - [`FRONTEND_QUIZ_AND_PROGRAMMING.md`](./FRONTEND_QUIZ_AND_PROGRAMMING.md) — quiz behavior and programming reference structure.
 

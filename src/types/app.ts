@@ -17,6 +17,8 @@ export type AppScreen =
   | { name: 'homework' }
   | { name: 'programming' }
   | { name: 'programming-lang'; langId: string }
+  | { name: 'languages' }
+  | { name: 'language-course'; languageId: string }
   | { name: 'profile' }
   | { name: 'settings' };
 

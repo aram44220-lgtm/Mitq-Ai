@@ -11,6 +11,7 @@ export interface Translations {
     profile: string;
     homework: string;
     programming: string;
+    languages: string;
     settings: string;
   };
   common: {
@@ -336,6 +337,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       profile: 'Պրոֆիլ',
       homework: 'Տնային աշխ.',
       programming: 'Ծրագրավորում',
+      languages: 'Լեզուներ',
       settings: 'Կարգավորումներ',
     },
     common: {
@@ -664,6 +666,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       profile: 'Профиль',
       homework: 'Домашка',
       programming: 'Программирование',
+      languages: 'Языки',
       settings: 'Настройки',
     },
     common: {
@@ -992,6 +995,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       profile: 'Profile',
       homework: 'Homework',
       programming: 'Programming',
+      languages: 'Languages',
       settings: 'Settings',
     },
     common: {

@@ -3,6 +3,7 @@ import {
   CheckSquare,
   Code2,
   Home,
+  Globe2,
   Library,
   LogOut,
   MessageCircle,
@@ -33,6 +34,7 @@ function isTabActive(screen: AppScreen, tab: string): boolean {
   if (tab === 'exams') return screen.name === 'exams' || screen.name === 'quiz';
   if (tab === 'profile') return screen.name === 'profile' || screen.name === 'settings';
   if (tab === 'homework') return screen.name === 'homework';
+  if (tab === 'languages') return screen.name === 'languages' || screen.name === 'language-course';
   if (tab === 'programming')
     return screen.name === 'programming' || screen.name === 'programming-lang';
   return false;
@@ -48,6 +50,7 @@ export function AppShell({ activeScreen, onNavigate, t, onLogout, children }: Ap
   ];
 
   const sidebarTools: { key: string; label: string; icon: typeof Code2; target: AppScreen }[] = [
+    { key: 'languages', label: t.nav.languages, icon: Globe2, target: { name: 'languages' } },
     { key: 'programming', label: t.nav.programming, icon: Code2, target: { name: 'programming' } },
     { key: 'homework', label: t.nav.homework, icon: CheckSquare, target: { name: 'homework' } },
     { key: 'settings', label: t.nav.settings, icon: Settings, target: { name: 'settings' } },
@@ -155,7 +158,7 @@ export function AppShell({ activeScreen, onNavigate, t, onLogout, children }: Ap
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#161A2E]/95 backdrop-blur-md rounded-t-[24px] mitq-floating-nav border-t border-[#ECEEF4]/80 dark:border-slate-800 pb-safe"
         aria-label="Mobile navigation"
       >
-        <div className="grid grid-cols-5 items-end h-16 px-1 max-w-lg mx-auto">
+        <div className="grid grid-cols-6 items-end h-16 px-1 max-w-lg mx-auto">
           <MobileTabButton
             label={t.nav.home}
             active={isTabActive(activeScreen, 'home')}
@@ -196,6 +199,12 @@ export function AppShell({ activeScreen, onNavigate, t, onLogout, children }: Ap
             </span>
           </button>
 
+          <MobileTabButton
+            label={t.nav.languages}
+            active={isTabActive(activeScreen, 'languages')}
+            onClick={() => onNavigate({ name: 'languages' })}
+            icon={<Globe2 className="w-5 h-5" />}
+          />
           <MobileTabButton
             label={t.nav.exams}
             active={isTabActive(activeScreen, 'exams')}
