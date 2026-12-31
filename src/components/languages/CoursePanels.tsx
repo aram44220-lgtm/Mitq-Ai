@@ -291,7 +291,7 @@ export function DictionaryPanel({
             </button>
           </div>
           <span className="text-[11px] font-medium text-[#8B91A5] dark:text-slate-500">
-            {tr('MyMemory թարգմանիչ', 'Переводчик MyMemory', 'Powered by MyMemory')}
+            {tr('DeepL և MyMemory', 'DeepL и MyMemory', 'Powered by DeepL & MyMemory')}
           </span>
         </div>
 
@@ -383,8 +383,10 @@ export function DictionaryPanel({
                 <p className="mt-2 text-[11px] font-medium text-[#6F758A] dark:text-slate-400">
                   {translation.source === 'course'
                     ? tr('Թարգմանեց դասընթացի բառարանը', 'Перевод из словаря курса', 'From the course dictionary')
-                    : tr('Թարգմանեց MyMemory-ն', 'Перевод: MyMemory', 'Translated by MyMemory')}
-                  {translation.source !== 'course' && translation.match > 0
+                    : translation.source === 'deepl'
+                      ? tr('Թարգմանեց DeepL-ը', 'Перевод: DeepL', 'Translated by DeepL')
+                      : tr('Թարգմանեց MyMemory-ն', 'Перевод: MyMemory', 'Translated by MyMemory')}
+                  {translation.source === 'mymemory' && translation.match > 0
                     ? ` · ${tr('համընկնում', 'совпадение', 'match')} ${Math.round(translation.match * 100)}%`
                     : ''}
                   {' · '}

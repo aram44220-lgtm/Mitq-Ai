@@ -9,6 +9,7 @@ import {
   Clock,
   Lock,
   PlayCircle,
+  Sparkles,
 } from 'lucide-react';
 import type { Translations } from '../../constants/i18n';
 import { getLessonsBySubject } from '../../data/lessons';
@@ -18,6 +19,7 @@ import type { AppScreen, PersistedState } from '../../types/app';
 import { calculateSubjectProgress } from '../../utils/logic';
 import { pickText } from '../../utils/localize';
 import { SubjectIcon } from '../common/Icons';
+import { WolframSolverPanel } from './WolframSolverPanel';
 
 interface SubjectDetailViewProps {
   subjectId: string;
@@ -27,7 +29,7 @@ interface SubjectDetailViewProps {
 }
 
 export function SubjectDetailView({ subjectId, state, t, onNavigate }: SubjectDetailViewProps) {
-  const [activeTab, setActiveTab] = useState<'lessons' | 'reference'>('lessons');
+  const [activeTab, setActiveTab] = useState<'lessons' | 'reference' | 'solver'>('lessons');
   const subject = getSubjectById(subjectId);
   const { language, theme } = state.settings;
 
@@ -127,7 +129,28 @@ export function SubjectDetailView({ subjectId, state, t, onNavigate }: SubjectDe
             <span>{t.subjects.tabReference}</span>
           </button>
         )}
+
+        {subject.category === 'stem' && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('solver')}
+            className={`inline-flex items-center gap-2 pb-3 text-sm font-semibold border-b-2 transition cursor-pointer whitespace-nowrap ${
+              activeTab === 'solver'
+                ? 'text-[#20243A] dark:text-white'
+                : 'border-transparent text-[#6F758A] dark:text-slate-400 hover:text-[#20243A] dark:hover:text-white'
+            }`}
+            style={{ borderColor: activeTab === 'solver' ? subject.accent : 'transparent' }}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{t.subjects.tabSolver}</span>
+          </button>
+        )}
       </div>
+
+      {/* STEM solver tab (Wolfram|Alpha) */}
+      {activeTab === 'solver' && subject.category === 'stem' && (
+        <WolframSolverPanel accent={subject.accent} t={t} />
+      )}
 
       {/* Lessons Tab */}
       {activeTab === 'lessons' && (

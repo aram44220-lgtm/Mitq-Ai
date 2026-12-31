@@ -21,7 +21,7 @@ export class LanguageApiError extends Error {
 export interface TranslationResult {
   translation: string;
   match: number;
-  source: 'mymemory' | 'course';
+  source: 'deepl' | 'mymemory' | 'course';
   note?: string;
 }
 
@@ -81,9 +81,9 @@ function mapMyMemory(payload: {
 }
 
 /**
- * Translates a word or short phrase with MyMemory (free, no key required).
- * The C++ gateway is used when available so limits and quota can be managed
- * server-side; the browser falls back to MyMemory's CORS endpoint directly.
+ * Translates a word or short phrase. The C++ gateway tries DeepL first when
+ * DEEPL_API_KEY is configured, then falls back to keyless MyMemory. If the
+ * gateway itself is unreachable, the browser uses MyMemory's public CORS API.
  */
 export async function translateText(
   text: string,
@@ -102,8 +102,15 @@ export async function translateText(
       const url = `${base}/api/languages/translate?q=${encodeURIComponent(query)}&from=${encodeURIComponent(sourceLanguage)}&to=${encodeURIComponent(targetLanguage)}`;
       const response = await fetchWithTimeout(url);
       if (response.ok) {
-        const body = (await response.json()) as TranslationResult & { ok?: boolean };
-        if (body.translation) return { ...body, source: 'mymemory' };
+        const body = (await response.json()) as Partial<TranslationResult> & { ok?: boolean };
+        if (body.translation) {
+          return {
+            translation: body.translation,
+            match: typeof body.match === 'number' ? body.match : 0,
+            source: body.source === 'deepl' || body.source === 'course' ? body.source : 'mymemory',
+            ...(body.note ? { note: body.note } : {}),
+          };
+        }
         throw new LanguageApiError('no_translation');
       }
       if (response.status === 400 || response.status === 413) throw new LanguageApiError('invalid');

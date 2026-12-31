@@ -41,7 +41,7 @@ All JSON, CORS-enabled, bearer token required where noted.
 | `GET /api/languages/progress` | Firebase bearer | Lists all language progress documents for the signed-in user |
 | `GET /api/languages/progress/:lang` | Firebase bearer | Loads one course's progress |
 | `POST /api/languages/progress/:lang` | Firebase bearer | Saves one course's progress (max 800 KB) |
-| `GET /api/languages/translate?q=&from=&to=` | None | Server-side MyMemory proxy (optional `MYMEMORY_EMAIL` gives a larger free quota) |
+| `GET /api/languages/translate?q=&from=&to=` | None | DeepL proxy when `DEEPL_API_KEY` is set, with keyless MyMemory fallback (`source: deepl \| mymemory`) |
 | `GET /api/languages/dictionary/en/:word` | None | Normalised Free Dictionary API proxy |
 | `POST /api/languages/tutor` | Firebase bearer | AI language tutor using the existing provider cascade |
 
@@ -68,7 +68,7 @@ The existing `POST /api/ai/chat` behaviour is preserved; AI helpers now accept a
 
 ### 3. MyMemory Translation API — **added with Languages**
 
-- **Used for:** live word/phrase translation in the Dictionary tab.
+- **Used for:** keyless fallback for live word/phrase translation in the Dictionary tab (DeepL is tried first when `DEEPL_API_KEY` is configured).
 - **Endpoint:** `https://api.mymemory.translated.net/get?q=...&langpair=en|ru`
 - **Key required:** **No.** Optionally set `MYMEMORY_EMAIL` to increase the free anonymous quota (5 000 chars/day anonymous → 50 000/day with e-mail).
 - **Free:** yes, no paid tier needed.
@@ -90,7 +90,7 @@ The existing `POST /api/ai/chat` behaviour is preserved; AI helpers now accept a
 
 - **Used for:** Mitq AI Coach in the Review tab (explain, roleplay, quiz, feedback modes).
 - **Key required:** the existing AI provider variables. Configure at least one of the three providers in the backend:
-  - `AI_PROVIDER_1_*` — [Google AI Studio](https://aistudio.google.com/apikey) Gemini API key (Gemini 2.5 Flash has a free tier).
+  - `AI_PROVIDER_1_*` — [Google AI Studio](https://aistudio.google.com/apikey) Gemini API key (use `gemini-3.5-flash-lite`; legacy `gemini-2.5-flash` is auto-mapped to it).
   - `AI_PROVIDER_2_*` — e.g. [Groq Console](https://console.groq.com/keys) OpenAI-compatible base URL `https://api.groq.com/openai/v1` (free tier).
   - `AI_PROVIDER_3_*` — [OpenRouter](https://openrouter.ai/keys) base URL `https://openrouter.ai/api/v1` with a free `:free` model (free tier).
 - **Where to get them:** links above; create a key and paste it in Render env / `backend/.env` only — keys stay server-side.
@@ -127,7 +127,7 @@ CORS_ALLOWED_ORIGIN=...         # existing: deployed frontend origin
 AI_PROVIDER_1_KIND=gemini       # existing: tutor + AI chat
 AI_PROVIDER_1_BASE_URL=https://generativelanguage.googleapis.com/v1beta
 AI_PROVIDER_1_API_KEY=...
-AI_PROVIDER_1_MODEL=gemini-2.5-flash
+AI_PROVIDER_1_MODEL=gemini-3.5-flash-lite
 AI_PROVIDER_2_KIND=openai_compatible
 AI_PROVIDER_2_BASE_URL=https://api.groq.com/openai/v1
 AI_PROVIDER_2_API_KEY=...
@@ -136,7 +136,9 @@ AI_PROVIDER_3_KIND=openai_compatible
 AI_PROVIDER_3_BASE_URL=https://openrouter.ai/api/v1
 AI_PROVIDER_3_API_KEY=...
 AI_PROVIDER_3_MODEL=...
-MYMEMORY_EMAIL=...              # NEW, optional
+MYMEMORY_EMAIL=...              # optional, keyless fallback quota
+DEEPL_API_KEY=...               # NEW, primary translator (free keys end with :fx)
+WOLFRAM_APP_ID=...              # NEW, STEM solver tab
 ```
 
 ### Frontend
@@ -148,5 +150,5 @@ No new frontend environment variables are required. Existing `VITE_API_BASE_URL`
 1. Set the backend environment variables above in Render and redeploy the C++ service.
 2. Enable Firestore (production mode) and publish `firestore.rules`.
 3. Enable Email/Password sign-in in Firebase Authentication.
-4. Optionally add `MYMEMORY_EMAIL` for a higher translation quota.
-5. Keep `.env` / `backend/.env` out of git — only `.env.example` templates are committed.
+4. Add `DEEPL_API_KEY` for DeepL primary translation and `WOLFRAM_APP_ID` for the STEM solver; `MYMEMORY_EMAIL` remains optional. Paiza.io code execution needs no key.
+5. Keep `.env` / `backend/.env` out of git — only `.env.example` templates are committed. See [`WOLFRAM_AND_CODE_RUNNER.md`](./WOLFRAM_AND_CODE_RUNNER.md).

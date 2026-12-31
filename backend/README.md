@@ -12,9 +12,11 @@ The backend is a small C++20 HTTP service. It keeps Firebase and AI credentials 
 - `GET /api/languages/progress` — list all of the user's language progress documents (bearer token)
 - `GET /api/languages/progress/:lang` — load one course's progress (bearer token)
 - `POST /api/languages/progress/:lang` — save one course's progress (bearer token, max 800 KB)
-- `GET /api/languages/translate?q=&from=&to=` — MyMemory translation proxy (free, keyless; optional `MYMEMORY_EMAIL` raises quota)
+- `GET /api/languages/translate?q=&from=&to=` — DeepL translation proxy when `DEEPL_API_KEY` is set (free keys ending in `:fx` use `api-free.deepl.com`); keyless MyMemory is the automatic fallback (`source` is `deepl` or `mymemory`)
 - `GET /api/languages/dictionary/en/:word` — Free Dictionary API proxy (free, keyless)
 - `POST /api/languages/tutor` — AI language tutor using the provider cascade below (bearer token)
+- `POST /api/tools/wolfram` — Wolfram|Alpha short-answer proxy (bearer token, JSON `{ "query": "..." }`, max 500 chars; needs `WOLFRAM_APP_ID`)
+- `POST /api/code/run` — Paiza.io code execution proxy (bearer token, JSON `{ "language": "<studio-id>", "sourceCode": "...", "stdin": "..." }`; needs no API key)
 
 The AI gateway supports Gemini's native `generateContent` API and OpenAI-compatible chat-completions endpoints. It tries provider 1, then provider 2, then provider 3 when a configured provider is unavailable. Common dashboard URLs are normalized at runtime, but production values should still be the actual API base URLs from `.env.example`. The same cascade powers `/api/ai/chat` and `/api/languages/tutor` (the tutor adds a custom system prompt and parses optional follow-up suggestions).
 
@@ -24,7 +26,7 @@ Firebase account creation and login are handled by Firebase Identity Toolkit RES
 
 ## Environment variables
 
-See [`.env.example`](./.env.example). For Languages, only `MYMEMORY_EMAIL` is new (optional). For photo homework help, `OCR_SPACE_API_KEY` is a new optional free key (https://ocr.space/ocrapi/freekey) and `OCR_SPACE_ENGINE` defaults to `3`. `FIREBASE_WEB_API_KEY`, `FIREBASE_PROJECT_ID` and the `AI_PROVIDER_1..3_*` variables were already required and now also power Firestore progress, the AI tutor, and AI vision. Complete guides to obtaining every free key and where to put it are in [`../docs/LANGUAGES_AND_APIS.md`](../docs/LANGUAGES_AND_APIS.md) and [`../docs/AI_VISION_AND_OCR.md`](../docs/AI_VISION_AND_OCR.md).
+See [`.env.example`](./.env.example). New optional/required integration variables: `DEEPL_API_KEY` (DeepL API Free primary translator; MyMemory remains the keyless fallback), `WOLFRAM_APP_ID` (Wolfram|Alpha STEM solver), `OCR_SPACE_API_KEY` (free OCR fallback, https://ocr.space/ocrapi/freekey), `OCR_SPACE_ENGINE` (defaults to `3`), and `MYMEMORY_EMAIL` (optional higher fallback quota). Paiza.io code execution needs **no key or env variable**. `FIREBASE_WEB_API_KEY`, `FIREBASE_PROJECT_ID` and the `AI_PROVIDER_1..3_*` variables power Firebase auth, Firestore progress, the AI tutor, AI chat and AI Vision. The Gemini provider defaults to `gemini-3.5-flash-lite`; legacy `gemini-2.5-flash` values are automatically mapped to it. Complete guides to obtaining every free key and where to put it are in [`../docs/LANGUAGES_AND_APIS.md`](../docs/LANGUAGES_AND_APIS.md), [`../docs/AI_VISION_AND_OCR.md`](../docs/AI_VISION_AND_OCR.md) and [`../docs/WOLFRAM_AND_CODE_RUNNER.md`](../docs/WOLFRAM_AND_CODE_RUNNER.md).
 
 ## Render deployment
 

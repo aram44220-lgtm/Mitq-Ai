@@ -19,8 +19,8 @@
 ### 1. AI Vision через существующий каскад — новых ключей не требует
 
 - **Что даёт:** понимание фото, рукописи, чертежей и формул.
-- **Где взять ключ:** [Google AI Studio](https://aistudio.google.com/apikey) — бесплатный tier Gemini (модель `gemini-2.5-flash` поддерживает изображения). Ключ уже используется проектом для текста.
-- **Куда положить:** backend env `AI_PROVIDER_1_KIND=gemini`, `AI_PROVIDER_1_BASE_URL=https://generativelanguage.googleapis.com/v1beta`, `AI_PROVIDER_1_API_KEY=...`, `AI_PROVIDER_1_MODEL=gemini-2.5-flash`.
+- **Где взять ключ:** [Google AI Studio](https://aistudio.google.com/apikey) — бесплатный tier Gemini (модель `gemini-3.5-flash-lite` поддерживает изображения). Ключ уже используется проектом для текста.
+- **Куда положить:** backend env `AI_PROVIDER_1_KIND=gemini`, `AI_PROVIDER_1_BASE_URL=https://generativelanguage.googleapis.com/v1beta`, `AI_PROVIDER_1_API_KEY=...`, `AI_PROVIDER_1_MODEL=gemini-3.5-flash-lite`.
 - **Альтернатива:** любая бесплатная vision-модель на OpenAI-совместимом API (Groq, OpenRouter с суффиксом `:free`) в слотах `AI_PROVIDER_2_*` / `AI_PROVIDER_3_*`.
 - **Статус:** каскад и ключи существовали раньше; передача изображений во все провайдеры добавлена сейчас.
 
@@ -45,7 +45,7 @@
 AI_PROVIDER_1_KIND=gemini
 AI_PROVIDER_1_BASE_URL=https://generativelanguage.googleapis.com/v1beta
 AI_PROVIDER_1_API_KEY=...
-AI_PROVIDER_1_MODEL=gemini-2.5-flash
+AI_PROVIDER_1_MODEL=gemini-3.5-flash-lite
 
 OCR_SPACE_API_KEY=...   # NEW, бесплатно: https://ocr.space/ocrapi/freekey
 OCR_SPACE_ENGINE=3      # NEW, опционально: 3 (рукопись, 200+ языков) или 2 (быстрее)

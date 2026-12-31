@@ -130,6 +130,35 @@ export function evaluateCodeChallenge(
   };
 }
 
+/** Normalizes captured stdout for comparison with a challenge's expected output. */
+export function normalizeProgramOutput(value: string): string {
+  return value
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/^\n+|\n+$/g, '');
+}
+
+export interface ProgramRunOutcome {
+  stdout?: string;
+  exitCode?: string;
+  result?: string;
+  buildResult?: string;
+}
+
+/**
+ * A live run passes only when compilation and execution succeeded and captured
+ * stdout matches the challenge's expected output after whitespace cleanup.
+ */
+export function didCodeRunPass(run: ProgramRunOutcome, expectedOutput: string): boolean {
+  const buildOk = !run.buildResult || run.buildResult === 'success';
+  const exitOk = !run.exitCode || run.exitCode.trim() === '0';
+  const runOk = run.result === 'success' && exitOk;
+  if (!buildOk || !runOk) return false;
+  return normalizeProgramOutput(run.stdout ?? '') === normalizeProgramOutput(expectedOutput);
+}
+
 /**
  * Pure React-safe syntax tokenizer for displaying multi-language code snippets
  * without dangerouslySetInnerHTML.

@@ -112,6 +112,23 @@ export interface Translations {
     referenceSubtitle: string;
     keyFactsLabel: string;
     formulasTableLabel: string;
+    tabSolver: string;
+    solverTitle: string;
+    solverSubtitle: string;
+    solverPlaceholder: string;
+    solverButton: string;
+    solverBusy: string;
+    solverExamplesLabel: string;
+    solverAnswerLabel: string;
+    solverCopy: string;
+    solverCopied: string;
+    solverPoweredBy: string;
+    solverErrorInvalid: string;
+    solverErrorNoResult: string;
+    solverErrorUnavailable: string;
+    solverErrorSession: string;
+    solverErrorRateLimited: string;
+    solverErrorNotConfigured: string;
   };
   ai: {
     title: string;
@@ -321,6 +338,15 @@ export interface Translations {
     checkPassed: string;
     checkIncomplete: string;
     missingTokens: string;
+    runBusy: string;
+    runLiveBadge: string;
+    runExitLabel: string;
+    runTimeLabel: string;
+    runOutputMismatch: string;
+    runErrorLabel: string;
+    runCompileLabel: string;
+    runNoOutput: string;
+    runFallbackStatic: string;
     tabReference: string;
     refContents: string;
     refCheatsheet: string;
@@ -443,6 +469,23 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       referenceSubtitle: 'Կարճ ու ամբողջական տեղեկատու՝ հիմնական թեմաներով, աղյուսակներով և բանաձևերով։',
       keyFactsLabel: 'Հիմնական կետեր',
       formulasTableLabel: 'Բանաձևեր և սահմանումներ',
+      tabSolver: 'STEM լուծիչ',
+      solverTitle: 'Wolfram|Alpha լուծիչ',
+      solverSubtitle: 'Մուտքագրիր մաթեմատիկական, ֆիզիկական կամ քիմիական հարցում և ստացիր ճշգրիտ պատասխան։',
+      solverPlaceholder: 'Օրինակ՝ solve x^2 - 5x + 6 = 0',
+      solverButton: 'Լուծել',
+      solverBusy: 'Լուծվում է…',
+      solverExamplesLabel: 'Փորձիր օրինակ',
+      solverAnswerLabel: 'Պատասխան',
+      solverCopy: 'Պատճենել',
+      solverCopied: 'Պատճենված է',
+      solverPoweredBy: 'Աշխատում է Wolfram|Alpha-ով',
+      solverErrorInvalid: 'Մուտքագրիր հարցում մինչև 500 նշան։',
+      solverErrorNoResult: 'Wolfram|Alpha-ն չհասկացավ հարցումը։ Փորձիր ավելի պարզ ձևակերպել։',
+      solverErrorUnavailable: 'Լուծիչը հիմա հասանելի չէ։ Փորձիր մի փոքր ուշ։',
+      solverErrorSession: 'Լուծիչից օգտվելու համար մուտք գործիր հաշիվ։',
+      solverErrorRateLimited: 'Հարցումների սահմանաչափը լրացել է։ Փորձիր մի փոքր ուշ։',
+      solverErrorNotConfigured: 'Wolfram|Alpha-ն դեռ կարգավորված չէ սերվերի վրա։',
     },
     ai: {
       title: 'AI Օգնական',
@@ -649,7 +692,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       askAiNote: 'Ուզո՞ւմ եք ավելի խորը բացատրություն կամ լրացուցիչ օրինակ։',
       askAiButton: 'Հարցնել Mitq AI-ին',
       challengeSolved: 'Խնդիրը լուծված է',
-      safeCheckNote: 'Ապահով տեղային ստուգում․ ստուգվում է կոդի կառուցվածքը և անհրաժեշտ տարրերը։',
+      safeCheckNote: 'Կոդը կատարվում է իրական Paiza.io միջավայրում աջակցվող լեզուների համար; պատմական կամ անհասանելի լեզուները ստուգվում են տեղային անվտանգ ստուգիչով։',
       hintButton: 'Հուշում',
       showSolution: 'Ցույց տալ լուծումը',
       expectedLabel: 'Սպասվող արդյունք',
@@ -657,6 +700,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       checkPassed: 'Գերազանց է։ Բոլոր պահանջները բավարարված են',
       checkIncomplete: 'Դեռ ամբողջական չէ',
       missingTokens: 'Պակասում են հետևյալ տարրերը',
+      runBusy: 'Կատարվում է…',
+      runLiveBadge: 'Իրական կատարում · Paiza.io',
+      runExitLabel: 'Ելքի կոդ',
+      runTimeLabel: 'Ժամանակ',
+      runOutputMismatch: 'Ծրագրի արդյունքը դեռ չի համընկնում սպասվողի հետ։',
+      runErrorLabel: 'Սխալների արտածում',
+      runCompileLabel: 'Կոմպիլյատոր',
+      runNoOutput: '(արդյունք չկա)',
+      runFallbackStatic: 'Իրական կատարիչը հասանելի չէ․ կոդը ստուգվեց տեղային անվտանգ ստուգիչով։',
       tabReference: 'Տեղեկատու',
       refContents: 'Բաժիններ',
       refCheatsheet: 'Արագ ուղեցույց',
@@ -777,6 +829,23 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       referenceSubtitle: 'Подробный справочник с ключевыми правилами, таблицами и формулами.',
       keyFactsLabel: 'Главные факты',
       formulasTableLabel: 'Формулы и определения',
+      tabSolver: 'STEM-решатель',
+      solverTitle: 'Решатель Wolfram|Alpha',
+      solverSubtitle: 'Введи математический, физический или химический запрос и получи точный ответ.',
+      solverPlaceholder: 'Например: solve x^2 - 5x + 6 = 0',
+      solverButton: 'Решить',
+      solverBusy: 'Решаем…',
+      solverExamplesLabel: 'Попробуй пример',
+      solverAnswerLabel: 'Ответ',
+      solverCopy: 'Копировать',
+      solverCopied: 'Скопировано',
+      solverPoweredBy: 'Работает на Wolfram|Alpha',
+      solverErrorInvalid: 'Введи запрос длиной до 500 символов.',
+      solverErrorNoResult: 'Wolfram|Alpha не понял запрос. Попробуй сформулировать проще.',
+      solverErrorUnavailable: 'Решатель сейчас недоступен. Попробуй чуть позже.',
+      solverErrorSession: 'Чтобы пользоваться решателем, войди в аккаунт.',
+      solverErrorRateLimited: 'Лимит запросов исчерпан. Попробуй чуть позже.',
+      solverErrorNotConfigured: 'Wolfram|Alpha ещё не настроен на сервере.',
     },
     ai: {
       title: 'AI Помощник',
@@ -983,7 +1052,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       askAiNote: 'Нужен дополнительный пример или разбор сложных деталей?',
       askAiButton: 'Спросить Mitq AI',
       challengeSolved: 'Задача решена',
-      safeCheckNote: 'Безопасная локальная проверка: анализируется структура кода и ключевые элементы.',
+      safeCheckNote: 'Код выполняется в реальной среде Paiza.io для поддерживаемых языков; исторические или недоступные языки проверяются безопасным локальным анализатором.',
       hintButton: 'Подсказка',
       showSolution: 'Показать решение',
       expectedLabel: 'Ожидаемый вывод',
@@ -991,6 +1060,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       checkPassed: 'Отлично! Все требования выполнены',
       checkIncomplete: 'Пока не все элементы на месте',
       missingTokens: 'Не хватает',
+      runBusy: 'Выполняется…',
+      runLiveBadge: 'Реальный запуск · Paiza.io',
+      runExitLabel: 'Код выхода',
+      runTimeLabel: 'Время',
+      runOutputMismatch: 'Вывод программы пока не совпадает с ожидаемым.',
+      runErrorLabel: 'Поток ошибок',
+      runCompileLabel: 'Компилятор',
+      runNoOutput: '(нет вывода)',
+      runFallbackStatic: 'Живой запуск недоступен — код проверен безопасным локальным анализатором.',
       tabReference: 'Справочник',
       refContents: 'Разделы',
       refCheatsheet: 'Шпаргалка по синтаксису',
@@ -1111,6 +1189,23 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       referenceSubtitle: 'Comprehensive handbook with core concepts, tables, and formulas.',
       keyFactsLabel: 'Key facts',
       formulasTableLabel: 'Formulas & definitions',
+      tabSolver: 'STEM solver',
+      solverTitle: 'Wolfram|Alpha solver',
+      solverSubtitle: 'Enter a math, physics, or chemistry query and get an exact answer.',
+      solverPlaceholder: 'e.g. solve x^2 - 5x + 6 = 0',
+      solverButton: 'Solve',
+      solverBusy: 'Solving…',
+      solverExamplesLabel: 'Try an example',
+      solverAnswerLabel: 'Answer',
+      solverCopy: 'Copy',
+      solverCopied: 'Copied',
+      solverPoweredBy: 'Powered by Wolfram|Alpha',
+      solverErrorInvalid: 'Enter a query up to 500 characters long.',
+      solverErrorNoResult: 'Wolfram|Alpha did not understand the query. Try a simpler wording.',
+      solverErrorUnavailable: 'The solver is unavailable right now. Please try again shortly.',
+      solverErrorSession: 'Sign in to your account to use the solver.',
+      solverErrorRateLimited: 'The request limit was reached. Please try again shortly.',
+      solverErrorNotConfigured: 'Wolfram|Alpha is not configured on the server yet.',
     },
     ai: {
       title: 'AI Helper',
@@ -1317,7 +1412,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       askAiNote: 'Want deeper intuition or another code example?',
       askAiButton: 'Ask Mitq AI',
       challengeSolved: 'Challenge solved',
-      safeCheckNote: 'Safe local checker: verifies required syntax and structure without executing untrusted scripts.',
+      safeCheckNote: 'Code runs live on Paiza.io for supported languages; historic or unavailable ones fall back to the safe local syntax checker.',
       hintButton: 'Hint',
       showSolution: 'Show solution',
       expectedLabel: 'Expected output',
@@ -1325,6 +1420,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       checkPassed: 'Great work! All checks passed',
       checkIncomplete: 'Not quite complete yet',
       missingTokens: 'Missing elements',
+      runBusy: 'Running…',
+      runLiveBadge: 'Live run · Paiza.io',
+      runExitLabel: 'Exit code',
+      runTimeLabel: 'Time',
+      runOutputMismatch: 'Program output does not match the expected output yet.',
+      runErrorLabel: 'Error output',
+      runCompileLabel: 'Compiler',
+      runNoOutput: '(no output)',
+      runFallbackStatic: 'Live runner unavailable — checked safely with the local syntax analyser.',
       tabReference: 'Reference',
       refContents: 'Contents',
       refCheatsheet: 'Syntax cheatsheet',

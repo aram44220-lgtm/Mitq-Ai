@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateLanguageProgress,
+  didCodeRunPass,
   evaluateCodeChallenge,
   filterProgrammingLanguages,
+  normalizeProgramOutput,
   tokenizeCodeLine,
 } from './codeCheck';
 import { PROGRAMMING_LANGUAGES } from '../data/programming';
@@ -21,6 +23,35 @@ test('evaluateCodeChallenge detects passing and missing tokens safely', () => {
   const pass = evaluateCodeChallenge('PRINT("Hello, Armenia!")', ['print', 'hello']);
   assert.equal(pass.passed, true);
   assert.equal(pass.matchedCount, 2);
+});
+
+test('didCodeRunPass compares normalized stdout and respects failures', () => {
+  assert.equal(normalizeProgramOutput('Hello C\r\n\r\n'), 'Hello C');
+  assert.equal(normalizeProgramOutput('1  \n2\n3\n'), '1\n2\n3');
+
+  assert.equal(
+    didCodeRunPass({ stdout: 'Mitq C++\n', exitCode: '0', result: 'success' }, 'Mitq C++'),
+    true
+  );
+  assert.equal(
+    didCodeRunPass({ stdout: '100 \n', exitCode: '0', result: 'success' }, '100'),
+    true
+  );
+  assert.equal(
+    didCodeRunPass({ stdout: 'Hello\n', exitCode: '0', result: 'success' }, 'Hello, Aram!'),
+    false
+  );
+  assert.equal(
+    didCodeRunPass({ stdout: 'Hello, Aram!\n', exitCode: '1', result: 'failure' }, 'Hello, Aram!'),
+    false
+  );
+  assert.equal(
+    didCodeRunPass(
+      { stdout: '', exitCode: undefined, result: undefined, buildResult: 'failure' },
+      'Bank Ready'
+    ),
+    false
+  );
 });
 
 test('tokenizeCodeLine identifies comments, keywords, strings, and numbers', () => {

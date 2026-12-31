@@ -9,6 +9,7 @@ import {
   Code2,
   HelpCircle,
   Lightbulb,
+  Loader2,
   MessageCircle,
   Play,
   RotateCcw,
@@ -17,7 +18,12 @@ import {
 import { getLanguageReference, getProgrammingLanguageById } from '../../data/programming';
 import type { Translations } from '../../constants/i18n';
 import type { AppScreen, PersistedState } from '../../types/app';
-import { calculateLanguageProgress, evaluateCodeChallenge } from '../../utils/codeCheck';
+import {
+  calculateLanguageProgress,
+  didCodeRunPass,
+  evaluateCodeChallenge,
+} from '../../utils/codeCheck';
+import { runCodeOnServer } from '../../services/codeRunnerApi';
 import { CodeBlock } from './CodeBlock';
 import { FullDocViewer } from './FullDocViewer';
 
@@ -32,6 +38,22 @@ interface LanguageStudioViewProps {
 
 type StudioTab = 'theory' | 'reference' | 'practice' | 'quiz';
 type ExampleTab = 'hello' | 'core';
+
+interface CheckFeedback {
+  passed: boolean;
+  missing: string[];
+  matched: number;
+  total: number;
+  mode: 'live' | 'static';
+  fallback?: boolean;
+  stdout?: string;
+  stderr?: string;
+  buildStderr?: string;
+  exitCode?: string;
+  result?: string;
+  time?: string;
+  memory?: string;
+}
 
 export function LanguageStudioView({
   langId,
@@ -48,12 +70,8 @@ export function LanguageStudioView({
   const [exampleTab, setExampleTab] = useState<ExampleTab>('hello');
   const [codeDraft, setCodeDraft] = useState<string>(lang?.challenge.starterCode ?? '');
   const [showHint, setShowHint] = useState(false);
-  const [checkFeedback, setCheckFeedback] = useState<{
-    passed: boolean;
-    missing: string[];
-    matched: number;
-    total: number;
-  } | null>(null);
+  const [checkFeedback, setCheckFeedback] = useState<CheckFeedback | null>(null);
+  const [checking, setChecking] = useState(false);
   const [quizSelections, setQuizSelections] = useState<Record<string, number>>({});
 
   if (!lang) {
@@ -85,7 +103,7 @@ export function LanguageStudioView({
   const activeExample = exampleTab === 'hello' ? lang.helloWorld : lang.coreExample;
   const reference = getLanguageReference(lang.id);
 
-  const handleRunCheck = () => {
+  const applyStaticCheck = (fallback: boolean) => {
     const result = evaluateCodeChallenge(
       codeDraft,
       lang.challenge.requiredPatterns,
@@ -96,9 +114,45 @@ export function LanguageStudioView({
       missing: result.missingPatterns,
       matched: result.matchedCount,
       total: result.totalCount,
+      mode: 'static',
+      fallback,
     });
     if (result.passed) {
       onMarkChallengeComplete(lang.challenge.id);
+    }
+  };
+
+  const handleRunCheck = async () => {
+    if (checking) return;
+    setChecking(true);
+    try {
+      const run = await runCodeOnServer(lang.id, codeDraft);
+      if (!run.supported) {
+        applyStaticCheck(true);
+        return;
+      }
+      const passed = didCodeRunPass(run, lang.challenge.expectedOutput);
+      setCheckFeedback({
+        passed,
+        missing: [],
+        matched: passed ? 1 : 0,
+        total: 1,
+        mode: 'live',
+        stdout: run.stdout ?? '',
+        stderr: run.stderr ?? '',
+        buildStderr: run.buildStderr ?? '',
+        exitCode: run.exitCode ?? '',
+        result: run.result ?? run.buildResult ?? '',
+        time: run.time,
+        memory: run.memory,
+      });
+      if (passed) {
+        onMarkChallengeComplete(lang.challenge.id);
+      }
+    } catch {
+      applyStaticCheck(true);
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -621,6 +675,7 @@ export function LanguageStudioView({
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
+                readOnly={checking}
                 rows={lineCount}
                 className="flex-1 w-full py-4 px-4 bg-[#121626] text-[#EEF2FA] focus:outline-none resize-y leading-[1.68] min-h-[160px]"
               />
@@ -632,11 +687,16 @@ export function LanguageStudioView({
               </span>
               <button
                 type="button"
-                onClick={handleRunCheck}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6B5CE7] hover:bg-[#5B4BD6] text-white text-xs font-bold transition cursor-pointer shrink-0"
+                onClick={() => void handleRunCheck()}
+                disabled={checking}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6B5CE7] hover:bg-[#5B4BD6] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold transition cursor-pointer shrink-0"
               >
-                <Play className="w-3.5 h-3.5 fill-white" />
-                <span>{t.programming.checkSolution}</span>
+                {checking ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 fill-white" />
+                )}
+                <span>{checking ? t.programming.runBusy : t.programming.checkSolution}</span>
               </button>
             </div>
           </div>
@@ -657,13 +717,84 @@ export function LanguageStudioView({
                 ) : (
                   <AlertCircle className="w-4.5 h-4.5 shrink-0 mt-0.5" />
                 )}
-                <div className="space-y-1.5 min-w-0">
-                  <div className="font-bold">
-                    {checkFeedback.passed
-                      ? t.programming.checkPassed
-                      : `${t.programming.checkIncomplete} (${checkFeedback.matched}/${checkFeedback.total})`}
+                <div className="space-y-2.5 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="font-bold">
+                      {checkFeedback.passed
+                        ? t.programming.checkPassed
+                        : checkFeedback.mode === 'live'
+                          ? t.programming.runOutputMismatch
+                          : `${t.programming.checkIncomplete} (${checkFeedback.matched}/${checkFeedback.total})`}
+                    </div>
+                    {checkFeedback.mode === 'live' && (
+                      <span className="rounded-full bg-black/5 dark:bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                        {t.programming.runLiveBadge}
+                      </span>
+                    )}
                   </div>
-                  {checkFeedback.passed ? (
+
+                  {checkFeedback.mode === 'live' ? (
+                    <div className="space-y-2.5">
+                      {((checkFeedback.exitCode ?? '') !== '' || checkFeedback.time) && (
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-mono opacity-80">
+                          {(checkFeedback.exitCode ?? '') !== '' && (
+                            <span>
+                              {t.programming.runExitLabel}: {checkFeedback.exitCode}
+                            </span>
+                          )}
+                          {checkFeedback.time && (
+                            <span>
+                              {t.programming.runTimeLabel}: {checkFeedback.time}s
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+                          {t.programming.outputLabel}
+                        </div>
+                        <pre className="font-mono text-xs bg-[#0E1A14] text-[#86EFAC] rounded-xl px-3.5 py-2.5 whitespace-pre-wrap mt-1 max-h-52 overflow-auto">
+                          {(checkFeedback.stdout ?? '').trim()
+                            ? checkFeedback.stdout
+                            : checkFeedback.passed
+                              ? lang.challenge.expectedOutput
+                              : t.programming.runNoOutput}
+                        </pre>
+                      </div>
+
+                      {(checkFeedback.buildStderr ?? '').trim() && (
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+                            {t.programming.runCompileLabel}
+                          </div>
+                          <pre className="font-mono text-xs bg-[#2A1A1A] text-[#FCA5A5] rounded-xl px-3.5 py-2.5 whitespace-pre-wrap mt-1 max-h-52 overflow-auto">
+                            {checkFeedback.buildStderr}
+                          </pre>
+                        </div>
+                      )}
+
+                      {(checkFeedback.stderr ?? '').trim() && (
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+                            {t.programming.runErrorLabel}
+                          </div>
+                          <pre className="font-mono text-xs bg-[#2A1A1A] text-[#FCA5A5] rounded-xl px-3.5 py-2.5 whitespace-pre-wrap mt-1 max-h-52 overflow-auto">
+                            {checkFeedback.stderr}
+                          </pre>
+                        </div>
+                      )}
+
+                      {!checkFeedback.passed && (
+                        <p className="text-xs leading-relaxed">
+                          {t.programming.expectedLabel}:{' '}
+                          <span className="font-mono font-bold whitespace-pre-wrap">
+                            {lang.challenge.expectedOutput}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  ) : checkFeedback.passed ? (
                     <pre className="font-mono text-xs bg-[#0E1A14] text-[#86EFAC] rounded-xl px-3.5 py-2.5 whitespace-pre-wrap mt-2">
                       {lang.challenge.expectedOutput}
                     </pre>
@@ -673,6 +804,12 @@ export function LanguageStudioView({
                       <span className="font-mono font-bold">
                         {checkFeedback.missing.join(', ')}
                       </span>
+                    </p>
+                  )}
+
+                  {checkFeedback.mode === 'static' && checkFeedback.fallback && (
+                    <p className="text-[11px] leading-relaxed opacity-80">
+                      {t.programming.runFallbackStatic}
                     </p>
                   )}
                 </div>

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
@@ -9,6 +10,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifndef CPPHTTPLIB_OPENSSL_SUPPORT
@@ -37,6 +39,8 @@ struct Config {
   std::string ai_3_key;
   std::string ai_3_model;
   std::string mymemory_email;
+  std::string deepl_api_key;
+  std::string wolfram_app_id;
   std::string ocr_space_api_key;
   std::string ocr_space_engine = "3";
   std::string allowed_origin = "http://localhost:3000";
@@ -97,6 +101,8 @@ Config readConfig() {
   config.ai_3_key = env("AI_PROVIDER_3_API_KEY");
   config.ai_3_model = env("AI_PROVIDER_3_MODEL");
   config.mymemory_email = env("MYMEMORY_EMAIL");
+  config.deepl_api_key = env("DEEPL_API_KEY");
+  config.wolfram_app_id = env("WOLFRAM_APP_ID");
   config.ocr_space_api_key = env("OCR_SPACE_API_KEY");
   const std::string ocrEngine = trim(env("OCR_SPACE_ENGINE", "3"));
   config.ocr_space_engine = (ocrEngine == "2" || ocrEngine == "3") ? ocrEngine : "3";
@@ -326,6 +332,9 @@ struct AiProvider {
 AiProvider normalizeProvider(std::string kind, std::string baseUrl, std::string apiKey, std::string model) {
   // Accept the common console URLs people paste from provider dashboards and
   // normalize them to actual inference endpoints at runtime.
+  const bool gemini =
+      kind == "gemini" || baseUrl.find("aistudio.google.com") != std::string::npos ||
+      baseUrl.find("generativelanguage.googleapis.com") != std::string::npos;
   if (baseUrl.find("aistudio.google.com") != std::string::npos) {
     kind = "gemini";
     baseUrl = "https://generativelanguage.googleapis.com/v1beta";
@@ -336,8 +345,12 @@ AiProvider normalizeProvider(std::string kind, std::string baseUrl, std::string 
     kind = "openai_compatible";
     baseUrl = "https://openrouter.ai/api/v1";
   }
-  if (model == "Gemini 2.5 Flash" || model == "Gemini 2.5 flash") {
-    model = "gemini-2.5-flash";
+  if (gemini) {
+    if (baseUrl.empty()) baseUrl = "https://generativelanguage.googleapis.com/v1beta";
+    if (model.empty() || model == "Gemini 2.5 Flash" || model == "Gemini 2.5 flash" ||
+        model == "gemini-2.5-flash" || model == "gemini-2.5-flash-lite") {
+      model = "gemini-3.5-flash-lite";
+    }
   }
   return {kind, baseUrl, apiKey, model};
 }
@@ -608,6 +621,169 @@ std::optional<std::string> ocrSpaceExtract(
   }
 }
 
+std::string upperAscii(std::string value) {
+  std::transform(value.begin(), value.end(), value.begin(), [](unsigned char character) {
+    return static_cast<char>(std::toupper(character));
+  });
+  return value;
+}
+
+bool endsWith(const std::string& value, const std::string& suffix) {
+  return value.size() >= suffix.size() &&
+         value.compare(value.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+// ---------------------------------------------------------------------------
+// DeepL translation (free keys end with ":fx" and use the api-free host).
+// ---------------------------------------------------------------------------
+std::string deeplSourceCode(const std::string& code) {
+  if (code == "en") return "EN";
+  if (code == "pt") return "PT";
+  if (code == "zh") return "ZH";
+  if (code == "no" || code == "nb") return "NB";
+  return upperAscii(code);
+}
+
+std::string deeplTargetCode(const std::string& code) {
+  if (code == "en") return "EN-US";
+  if (code == "pt") return "PT-PT";
+  if (code == "zh") return "ZH-HANS";
+  if (code == "no" || code == "nb") return "NB";
+  return upperAscii(code);
+}
+
+std::optional<std::string> deeplTranslate(
+    const Config& config,
+    const std::string& text,
+    const std::string& from,
+    const std::string& to) {
+  if (config.deepl_api_key.empty()) return std::nullopt;
+  const bool freePlan = endsWith(config.deepl_api_key, ":fx");
+  httplib::SSLClient client(freePlan ? "api-free.deepl.com" : "api.deepl.com");
+  client.set_connection_timeout(5, 0);
+  client.set_read_timeout(15, 0);
+  client.set_write_timeout(10, 0);
+  const httplib::Headers headers = {
+      {"Authorization", "DeepL-Auth-Key " + config.deepl_api_key},
+      {"Accept", "application/json"},
+  };
+  const std::string body = "text=" + urlEncode(text) +
+      "&target_lang=" + urlEncode(deeplTargetCode(to)) +
+      "&source_lang=" + urlEncode(deeplSourceCode(from));
+  const auto result = client.Post("/v2/translate", headers, body, "application/x-www-form-urlencoded");
+  if (!result || result->status < 200 || result->status >= 300) return std::nullopt;
+  try {
+    const auto parsed = json::parse(result->body);
+    if (!parsed.contains("translations") || !parsed.at("translations").is_array() ||
+        parsed.at("translations").empty()) {
+      return std::nullopt;
+    }
+    const auto translated = trim(parsed.at("translations").at(0).value("text", ""));
+    if (translated.empty()) return std::nullopt;
+    return translated;
+  } catch (...) {
+    return std::nullopt;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Paiza.io code runner (public "guest" API key, no secret required).
+// ---------------------------------------------------------------------------
+std::optional<std::string> paizaLanguageId(const std::string& language) {
+  static const std::map<std::string, std::string> mapping = {
+      {"c", "c"},
+      {"cpp", "cpp"},
+      {"csharp", "csharp"},
+      {"java", "java"},
+      {"python", "python3"},
+      {"perl", "perl"},
+      {"haskell", "haskell"},
+      {"javascript", "javascript"},
+      {"typescript", "typescript"},
+      {"php", "php"},
+      {"ruby", "ruby"},
+      {"scala", "scala"},
+      {"go", "go"},
+      {"rust", "rust"},
+      {"kotlin", "kotlin"},
+      {"swift", "swift"},
+      {"cobol", "cobol"},
+  };
+  const auto iterator = mapping.find(language);
+  if (iterator == mapping.end()) return std::nullopt;
+  return iterator->second;
+}
+
+std::string wrapCSharpSource(const std::string& source) {
+  if (source.find("class ") != std::string::npos || source.find("struct ") != std::string::npos ||
+      source.find("Main(") != std::string::npos) {
+    return source;
+  }
+  std::string usings;
+  std::string body;
+  std::istringstream stream(source);
+  std::string line;
+  while (std::getline(stream, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    const auto cleaned = trim(line);
+    if (cleaned.rfind("using ", 0) == 0 && endsWith(cleaned, ";")) {
+      usings += cleaned + "\n";
+    } else {
+      body += line + "\n";
+    }
+  }
+  if (usings.find("using System;") == std::string::npos) usings = "using System;\n" + usings;
+  return usings + "class Program {\n  static void Main() {\n" + body + "  }\n}\n";
+}
+
+std::string wrapScalaSource(const std::string& source) {
+  if (source.find("object ") != std::string::npos || source.find("class ") != std::string::npos ||
+      source.find("trait ") != std::string::npos) {
+    return source;
+  }
+  return "object Main extends App {\n" + source + "\n}\n";
+}
+
+std::string wrapCobolSource(const std::string& source) {
+  const auto upper = upperAscii(source);
+  if (upper.find("IDENTIFICATION DIVISION") != std::string::npos) return source;
+  std::string wrapped = "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. Main.\n";
+  if (upper.find("PROCEDURE DIVISION") == std::string::npos) {
+    wrapped += "       PROCEDURE DIVISION.\n";
+  }
+  std::istringstream stream(source);
+  std::string line;
+  while (std::getline(stream, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (trim(line).empty()) {
+      wrapped += "\n";
+    } else if (line.size() >= 7 && line.compare(0, 7, "       ") == 0) {
+      wrapped += line + "\n";
+    } else {
+      wrapped += "       " + line + "\n";
+    }
+  }
+  return wrapped;
+}
+
+std::string preparePaizaSource(const std::string& language, const std::string& source) {
+  if (language == "csharp") return wrapCSharpSource(source);
+  if (language == "scala") return wrapScalaSource(source);
+  if (language == "cobol") return wrapCobolSource(source);
+  return source;
+}
+
+std::string paizaField(const json& object, const char* key) {
+  if (!object.is_object()) return {};
+  const auto iterator = object.find(key);
+  if (iterator == object.end() || iterator->is_null()) return {};
+  if (iterator->is_string()) return iterator->get<std::string>();
+  if (iterator->is_number_integer()) return std::to_string(iterator->get<long long>());
+  if (iterator->is_number()) return iterator->dump();
+  if (iterator->is_boolean()) return *iterator ? "true" : "false";
+  return iterator->dump();
+}
+
 }  // namespace
 
 int main() {
@@ -701,7 +877,7 @@ int main() {
     languageProgress(config, request, response, true);
   });
 
-  // Free machine translation proxy (MyMemory, no key required).
+  // Machine translation proxy: DeepL when configured, MyMemory keyless fallback.
   server.Get("/api/languages/translate", [&config](const httplib::Request& request, httplib::Response& response) {
     const auto query = request.has_param("q") ? request.get_param_value("q") : "";
     std::string from = request.has_param("from") ? request.get_param_value("from") : "";
@@ -714,6 +890,10 @@ int main() {
     }
     if (from == to) {
       jsonResponse(response, 200, {{"translation", query}, {"match", 1}, {"source", "mymemory"}});
+      return;
+    }
+    if (const auto deepl = deeplTranslate(config, query, from, to)) {
+      jsonResponse(response, 200, {{"translation", *deepl}, {"match", 1}, {"source", "deepl"}});
       return;
     }
     std::string path = "/get?q=" + urlEncode(query) + "&langpair=" + urlEncode(from + "|" + to);
@@ -1118,6 +1298,204 @@ int main() {
       jsonResponse(response, 200, *result);
     } catch (...) {
       jsonResponse(response, 502, {{"error", "ai_invalid_response"}});
+    }
+  });
+
+  // Authenticated Wolfram|Alpha short-answer proxy (AppID stays server-side).
+  server.Post("/api/tools/wolfram", [&config](const httplib::Request& request, httplib::Response& response) {
+    const auto token = bearerToken(request);
+    if (!token) {
+      jsonResponse(response, 401, {{"error", "missing_token"}});
+      return;
+    }
+    std::string authError;
+    if (!verifyToken(config, *token, authError)) {
+      jsonResponse(response, 401, {{"error", "invalid_token"}});
+      return;
+    }
+    const auto body = parseBody(request, response);
+    if (!body) return;
+    const auto query = trim(jsonString(*body, "query"));
+    if (query.empty() || query.size() > 500) {
+      jsonResponse(response, 400, {{"error", "invalid_query"}});
+      return;
+    }
+    for (const unsigned char character : query) {
+      if (character < 0x20 && character != '\n' && character != '\t' && character != '\r') {
+        jsonResponse(response, 400, {{"error", "invalid_query"}});
+        return;
+      }
+    }
+    if (config.wolfram_app_id.empty()) {
+      jsonResponse(response, 503, {{"error", "wolfram_not_configured"}});
+      return;
+    }
+    const std::string path = "/v1/result?i=" + urlEncode(query) +
+        "&appid=" + urlEncode(config.wolfram_app_id) + "&units=metric";
+    httplib::SSLClient client("api.wolframalpha.com");
+    client.set_connection_timeout(6, 0);
+    client.set_read_timeout(25, 0);
+    const auto result = client.Get(path.c_str());
+    if (!result) {
+      jsonResponse(response, 503, {{"error", "wolfram_unavailable"}});
+      return;
+    }
+    if (result->status == 501) {
+      jsonResponse(response, 422, {{"error", "wolfram_no_result"}});
+      return;
+    }
+    if (result->status == 429) {
+      jsonResponse(response, 429, {{"error", "rate_limited"}});
+      return;
+    }
+    if (result->status == 401 || result->status == 403) {
+      jsonResponse(response, 502, {{"error", "wolfram_auth_failed"}});
+      return;
+    }
+    if (result->status < 200 || result->status >= 300) {
+      jsonResponse(response, 502, {{"error", "wolfram_failed"}});
+      return;
+    }
+    const auto answer = trim(result->body);
+    if (answer.empty()) {
+      jsonResponse(response, 422, {{"error", "wolfram_no_result"}});
+      return;
+    }
+    jsonResponse(response, 200, {{"answer", answer}, {"query", query}, {"provider", "wolfram_alpha"}});
+  });
+
+  // Authenticated real code execution proxy backed by the keyless Paiza.io runner.
+  server.Post("/api/code/run", [&config](const httplib::Request& request, httplib::Response& response) {
+    const auto token = bearerToken(request);
+    if (!token) {
+      jsonResponse(response, 401, {{"error", "missing_token"}});
+      return;
+    }
+    std::string authError;
+    if (!verifyToken(config, *token, authError)) {
+      jsonResponse(response, 401, {{"error", "invalid_token"}});
+      return;
+    }
+    const auto body = parseBody(request, response);
+    if (!body) return;
+    const std::string language = lowerAscii(trim(jsonString(*body, "language")));
+    const std::string sourceCode = jsonString(*body, "sourceCode");
+    const std::string standardInput = jsonString(*body, "stdin");
+    if (language.empty() || language.size() > 32 || trim(sourceCode).empty()) {
+      jsonResponse(response, 400, {{"error", "invalid_code"}});
+      return;
+    }
+    if (sourceCode.size() > 24000) {
+      jsonResponse(response, 413, {{"error", "code_too_large"}});
+      return;
+    }
+    if (standardInput.size() > 4096) {
+      jsonResponse(response, 413, {{"error", "input_too_large"}});
+      return;
+    }
+    const auto paizaLanguage = paizaLanguageId(language);
+    if (!paizaLanguage) {
+      jsonResponse(response, 200, {{"supported", false}, {"provider", "paiza"}, {"language", language}});
+      return;
+    }
+
+    json payload = {
+        {"api_key", "guest"},
+        {"language", *paizaLanguage},
+        {"source_code", preparePaizaSource(language, sourceCode)},
+    };
+    if (!standardInput.empty()) payload["input"] = standardInput;
+
+    httplib::SSLClient createClient("api.paiza.io");
+    createClient.set_connection_timeout(6, 0);
+    createClient.set_read_timeout(15, 0);
+    createClient.set_write_timeout(10, 0);
+    const auto created = createClient.Post("/runners/create", payload.dump(), "application/json");
+    if (!created) {
+      jsonResponse(response, 503, {{"error", "runner_unavailable"}});
+      return;
+    }
+    if (created->status == 429) {
+      jsonResponse(response, 429, {{"error", "rate_limited"}});
+      return;
+    }
+    if (created->status < 200 || created->status >= 300) {
+      jsonResponse(response, 502, {{"error", "runner_failed"}});
+      return;
+    }
+    std::string runnerId;
+    try {
+      runnerId = paizaField(json::parse(created->body), "id");
+    } catch (...) {
+      jsonResponse(response, 502, {{"error", "runner_invalid_response"}});
+      return;
+    }
+    if (runnerId.empty()) {
+      jsonResponse(response, 502, {{"error", "runner_invalid_response"}});
+      return;
+    }
+
+    const std::string urlEncodedId = urlEncode(runnerId);
+    bool completed = false;
+    int consecutiveNetworkFailures = 0;
+    for (int attempt = 0; attempt < 40; ++attempt) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(500));
+      httplib::SSLClient statusClient("api.paiza.io");
+      statusClient.set_connection_timeout(5, 0);
+      statusClient.set_read_timeout(10, 0);
+      const auto status = statusClient.Get(("/runners/get_status?id=" + urlEncodedId + "&api_key=guest").c_str());
+      if (!status || status->status < 200 || status->status >= 300) {
+        if (++consecutiveNetworkFailures >= 3) break;
+        continue;
+      }
+      consecutiveNetworkFailures = 0;
+      try {
+        const auto parsed = json::parse(status->body);
+        const auto state = paizaField(parsed, "status");
+        if (state == "completed") {
+          completed = true;
+          break;
+        }
+      } catch (...) {
+        // Keep polling through a transient malformed status response.
+      }
+    }
+    if (!completed) {
+      jsonResponse(response, 504, {{"error", "runner_timeout"}});
+      return;
+    }
+
+    httplib::SSLClient detailsClient("api.paiza.io");
+    detailsClient.set_connection_timeout(6, 0);
+    detailsClient.set_read_timeout(15, 0);
+    const auto details = detailsClient.Get(("/runners/get_details?id=" + urlEncodedId + "&api_key=guest").c_str());
+    if (!details) {
+      jsonResponse(response, 503, {{"error", "runner_unavailable"}});
+      return;
+    }
+    if (details->status < 200 || details->status >= 300) {
+      jsonResponse(response, 502, {{"error", "runner_failed"}});
+      return;
+    }
+    try {
+      const auto parsed = json::parse(details->body);
+      jsonResponse(response, 200, {
+          {"supported", true},
+          {"provider", "paiza"},
+          {"language", language},
+          {"stdout", paizaField(parsed, "stdout")},
+          {"stderr", paizaField(parsed, "stderr")},
+          {"buildStdout", paizaField(parsed, "build_stdout")},
+          {"buildStderr", paizaField(parsed, "build_stderr")},
+          {"exitCode", paizaField(parsed, "exit_code")},
+          {"buildExitCode", paizaField(parsed, "build_exit_code")},
+          {"buildResult", paizaField(parsed, "build_result")},
+          {"result", paizaField(parsed, "result")},
+          {"time", paizaField(parsed, "time")},
+          {"memory", paizaField(parsed, "memory")},
+      });
+    } catch (...) {
+      jsonResponse(response, 502, {{"error", "runner_invalid_response"}});
     }
   });
 
